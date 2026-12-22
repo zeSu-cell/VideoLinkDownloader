@@ -84,24 +84,27 @@ class MainActivity : Activity() {
         }
         scroll.addView(root)
 
-        // Keep the calm scenic breathing space above the primary link card.
-        root.addView(space(220), params(height = dp(220)))
+        // Keep the scenic breathing space, scaled to the device so the input card remains reachable.
+        val scenicTopSpace = (resources.displayMetrics.heightPixels /
+            resources.displayMetrics.density * 0.16f).toInt().coerceIn(132, 190)
+        root.addView(space(scenicTopSpace), params(height = dp(scenicTopSpace)))
 
         val inputPanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = GlassUi.surface(this@MainActivity, 24, true)
-            setPadding(dp(14), dp(14), dp(14), dp(13))
-            elevation = dp(9).toFloat()
+            setPadding(dp(15), dp(15), dp(15), dp(14))
+            elevation = dp(10).toFloat()
         }
         val inputRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             background = GlassUi.field(this@MainActivity)
             setPadding(dp(12), dp(5), dp(5), dp(5))
+            elevation = dp(2).toFloat()
         }
         inputRow.addView(text("↗", 27f, Color.rgb(45, 133, 244), true).apply {
             gravity = Gravity.CENTER
-        }, LinearLayout.LayoutParams(dp(42), dp(48)))
+        }, LinearLayout.LayoutParams(dp(40), dp(50)))
         linkInput = EditText(this).apply {
             hint = "请输入视频链接…"
             textSize = 15f
@@ -113,7 +116,7 @@ class MainActivity : Activity() {
             setPadding(dp(5), 0, dp(4), 0)
             background = null
         }
-        inputRow.addView(linkInput, LinearLayout.LayoutParams(0, dp(48), 1f))
+        inputRow.addView(linkInput, LinearLayout.LayoutParams(0, dp(50), 1f))
         val parseButton = actionButton("↓ 解析").apply {
             background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
                 intArrayOf(Color.rgb(67, 157, 255), Color.rgb(43, 124, 239))).apply {
@@ -121,8 +124,8 @@ class MainActivity : Activity() {
                 setStroke(dp(1), Color.argb(115, 255, 255, 255))
             }
             setTextColor(Color.WHITE)
-            minHeight = dp(48)
-            minimumHeight = dp(48)
+            minHeight = dp(50)
+            minimumHeight = dp(50)
             setPadding(dp(12), 0, dp(12), 0)
             setOnClickListener {
                 val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
@@ -133,7 +136,7 @@ class MainActivity : Activity() {
                 startDirectDownload()
             }
         }
-        inputRow.addView(parseButton, LinearLayout.LayoutParams(dp(104), dp(48)))
+        inputRow.addView(parseButton, LinearLayout.LayoutParams(dp(100), dp(50)))
         inputPanel.addView(inputRow, params())
         inputPanel.addView(text("♧  支持抖音、快手、B站等平台链接", 12f, muted).apply {
             setPadding(dp(5), dp(10), dp(4), 0)
@@ -150,7 +153,7 @@ class MainActivity : Activity() {
         heading.addView(text("视频工具", 19f, white, true), params())
         root.addView(heading, params())
         root.addView(text("常用功能，一触即达", 12f, muted).apply {
-            setPadding(0, dp(3), 0, dp(11))
+            setPadding(0, dp(3), 0, dp(13))
         }, params())
 
         data class Feature(val icon: String, val title: String, val description: String, val tint: Int, val action: () -> Unit)
@@ -210,7 +213,7 @@ class MainActivity : Activity() {
                 })
             }
             if (pair.size == 1) row.addView(View(this), LinearLayout.LayoutParams(0, dp(108), 1f).apply { marginStart = dp(8) })
-            root.addView(row, params().apply { bottomMargin = dp(9) })
+            root.addView(row, params().apply { bottomMargin = dp(11) })
         }
 
         val note = LinearLayout(this).apply {

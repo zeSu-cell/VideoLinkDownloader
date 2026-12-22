@@ -148,12 +148,26 @@ object HlsStreamDownloader {
     private fun copyUrl(url: String, headers: Map<String, String>, credentialHost: String, output: BufferedOutputStream) {
         val connection = open(url, headersForUrl(url, headers, credentialHost))
         try {
-            require(connection.responseCode in 200..299) { "媒体分段下载失败：HTTP ${connection.responseCode}" }
+            val code = connection.responseCode
+            require(code in 200..299) { "媒体分段下载失败：HTTP $code" }
+            val contentType = connection.contentType.orEmpty().substringBefore(';').trim().lowercase()
+            require(contentType !in setOf("text/html", "application/xhtml+xml", "application/json")) {
+                "媒体分段返回了网页或 JSON，而不是视频数据（HTTP $code，类型 ${contentType.ifBlank { "未知" }}）；可能需要登录或播放链接已过期"
+            }
             BufferedInputStream(connection.inputStream).use { input ->
                 val buffer = ByteArray(64 * 1024)
+                var firstChunk = true
                 while (true) {
                     val count = input.read(buffer)
                     if (count < 0) break
+                    if (firstChunk) {
+                        firstChunk = false
+                        val prefix = String(buffer, 0, minOf(count, 256), Charsets.UTF_8)
+                            .trimStart('\uFEFF', ' ', '\n', '\r', '\t').lowercase()
+                        require(!prefix.startsWith("<!doctype html") && !prefix.startsWith("<html") && !prefix.startsWith("{")) {
+                            "媒体分段内容疑似登录页或错误响应，已停止保存损坏文件"
+                        }
+                    }
                     output.write(buffer, 0, count)
                 }
             }

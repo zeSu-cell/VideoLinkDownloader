@@ -125,7 +125,7 @@ object LocalTextScanner {
                             val centerX = (bounds.left + bounds.right) / 2f
                             val centerY = (bounds.top + bounds.bottom) / 2f
                             fun normalizedText(value: String): String =
-                                value.lowercase().filterNot { it.isWhitespace() || it.isPunctuation() }
+                                value.lowercase().filter { it.isLetterOrDigit() }
                             fun overlap(a: RectF, b: RectF): Float {
                                 val left = max(a.left, b.left)
                                 val top = max(a.top, b.top)

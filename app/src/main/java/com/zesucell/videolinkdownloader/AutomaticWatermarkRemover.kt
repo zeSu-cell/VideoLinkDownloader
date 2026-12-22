@@ -19,7 +19,14 @@ object AutomaticWatermarkRemover {
         fun onError(message: String)
     }
 
-    fun remove(context: Context, source: Uri, callback: Callback): LocalTextScanner.ScanHandle {
+    fun remove(
+        context: Context,
+        source: Uri,
+        enhanceLevel: Int,
+        outputHeight: Int,
+        blockSizePx: Float,
+        callback: Callback
+    ): LocalTextScanner.ScanHandle {
         callback.onProgress("正在本地分析视频中的固定文字和标识…")
         return LocalTextScanner.scan(context, source, object : LocalTextScanner.Callback {
             override fun onProgress(current: Int, total: Int) {
@@ -61,9 +68,9 @@ object AutomaticWatermarkRemover {
                     source = source,
                     regions = targets,
                     mode = 1,
-                    blockSizePx = 22f,
-                    enhanceLevel = 0,
-                    outputHeight = 0,
+                    blockSizePx = blockSizePx.coerceIn(4f, 48f),
+                    enhanceLevel = enhanceLevel.coerceIn(0, 2),
+                    outputHeight = outputHeight.takeIf { it in setOf(720, 1080, 1440) } ?: 0,
                     callback = object : WatermarkExporter.Callback {
                         override fun onCompleted(output: Uri) {
                             callback.onCompleted(output, targets.size)

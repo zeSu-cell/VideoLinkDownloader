@@ -6,7 +6,7 @@
         android:label="全能视频助手"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.NoActionBar">
-        <activity android:name=".BiliAudioActivity" android:exported="false" />
+        <activity android:name=".WatermarkEditorActivity" android:exported="false" />\n        <activity android:name=".BiliAudioActivity" android:exported="false" />
         <activity
             android:name=".MainActivity"
             android:exported="true">

@@ -236,7 +236,7 @@ class BrowserExtractActivity : Activity() {
         val manifest = selectedHlsUrl ?: return
         downloadButton.isEnabled = false
         status.text = "正在解析 HLS 播放列表……"
-        val headers = buildMap {
+        val headers = buildMap<String, String> {
             putAll(selectedHlsHeaders)
             if (entries.none { it.key.equals("User-Agent", true) }) {
                 put("User-Agent", webView.settings.userAgentString.ifBlank { USER_AGENT })

@@ -36,8 +36,34 @@ object Diagnostics {
         }
     }
 
+    fun recordDownloadManagerStateOnce(
+        context: Context,
+        taskId: Long,
+        status: Int,
+        reason: Int,
+        message: String
+    ) {
+        val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val stateKey = "download_state_${taskId}_${status}_${reason}"
+        synchronized(lock) {
+            val reported = JSONArray(prefs.getString("reported_download_states", "[]") ?: "[]")
+            for (i in 0 until reported.length()) {
+                if (reported.optString(i) == stateKey) return
+            }
+            val next = JSONArray()
+            val start = (reported.length() - 199).coerceAtLeast(0)
+            for (i in start until reported.length()) next.put(reported.optString(i))
+            next.put(stateKey)
+            prefs.edit().putString("reported_download_states", next.toString()).apply()
+        }
+        record(context, "系统下载管理器", message, "任务ID=$taskId；原因码=$reason")
+    }
+
     fun clear(context: Context) {
-        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(KEY_EVENTS).apply()
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .remove(KEY_EVENTS)
+            .remove("reported_download_states")
+            .apply()
     }
 
     fun report(context: Context): String {

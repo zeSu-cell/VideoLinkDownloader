@@ -16,6 +16,7 @@ import androidx.media3.transformer.Effects
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.Transformer
+import androidx.media3.transformer.ProgressHolder
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -25,11 +26,29 @@ object VideoEnhanceExporter {
     interface Callback {
         fun onCompleted(uri: Uri)
         fun onError(message: String)
+        fun onProgress(percent: Int) { }
+
     }
     private val busy = AtomicBoolean(false)
+    @Volatile private var activeTransformer: Transformer? = null
+    @Volatile private var cancelRequested = false
+    private val progressHandler = Handler(Looper.getMainLooper())
+    private var progressRunnable: Runnable? = null
+
+    fun cancel() {
+        cancelRequested = true
+        activeTransformer?.cancel()
+    }
+
+    private fun stopProgressPolling() {
+        progressRunnable?.let(progressHandler::removeCallbacks)
+        progressRunnable = null
+        activeTransformer = null
+    }
 
     fun export(context: Context, source: Uri, level: Int, outputHeight: Int = 0, callback: Callback) {
         if (!busy.compareAndSet(false, true)) { callback.onError("已有视频正在增强，请稍后再试。"); return }
+        cancelRequested = false
         val app = context.applicationContext
         val main = Handler(Looper.getMainLooper())
         val directory = File(app.cacheDir, "video-enhance")
@@ -48,21 +67,40 @@ object VideoEnhanceExporter {
                 override fun onCompleted(composition: androidx.media3.transformer.Composition, exportResult: ExportResult) {
                     try {
                         val saved = publish(app, output)
+                        stopProgressPolling()
                         output.delete()
                         busy.set(false)
-                        main.post { callback.onCompleted(saved) }
+                        main.post { callback.onProgress(100); callback.onCompleted(saved) }
                     } catch (error: Exception) {
                         output.delete(); busy.set(false)
                         main.post { callback.onError(error.message ?: "保存增强视频失败。") }
                     }
                 }
                 override fun onError(composition: androidx.media3.transformer.Composition, exportResult: ExportResult, exportException: ExportException) {
+                    stopProgressPolling()
                     output.delete(); busy.set(false)
-                    main.post { callback.onError(exportException.message ?: "视频增强失败。") }
+                    main.post {
+                        callback.onError(if (cancelRequested) "已取消视频增强。" else exportException.message ?: "视频增强失败。")
+                    }
                 }
             }).build()
+            activeTransformer = transformer
             transformer.start(item, output.absolutePath)
+            val holder = ProgressHolder()
+            val poll = object : Runnable {
+                override fun run() {
+                    if (activeTransformer !== transformer || !busy.get()) return
+                    val state = runCatching { transformer.getProgress(holder) }.getOrDefault(0)
+                    if (state == Transformer.PROGRESS_STATE_AVAILABLE) {
+                        main.post { callback.onProgress(holder.progress.coerceIn(0, 99)) }
+                    }
+                    progressHandler.postDelayed(this, 500L)
+                }
+            }
+            progressRunnable = poll
+            progressHandler.post(poll)
         } catch (error: Exception) {
+            stopProgressPolling()
             output.delete(); busy.set(false)
             main.post { callback.onError(error.message ?: "无法启动视频增强。") }
         }

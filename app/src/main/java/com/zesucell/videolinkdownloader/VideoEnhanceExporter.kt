@@ -35,7 +35,7 @@ object VideoEnhanceExporter {
         val output = File(directory, "enhanced_" + System.currentTimeMillis() + ".mp4")
         try {
             if (!directory.exists() && !directory.mkdirs()) throw IllegalStateException("无法创建视频增强临时目录。")
-            val effects = Effects(emptyList(), listOf(PixelateRegionEffect(emptyList(), 0, 18f, level.coerceIn(1, 2))))
+            val effects = Effects(emptyList(), listOf(PixelateRegionEffect(emptyList(), 0, 18f, level.coerceIn(0, 2))))
             val item = EditedMediaItem.Builder(MediaItem.fromUri(source)).setEffects(effects).build()
             val transformer = Transformer.Builder(app).addListener(object : Transformer.Listener {
                 override fun onCompleted(composition: androidx.media3.transformer.Composition, exportResult: ExportResult) {

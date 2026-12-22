@@ -26,6 +26,7 @@ object WatermarkExporter {
         fun onError(message: String)
     }
 
+    @Synchronized
     fun export(
         context: Context,
         source: Uri,

@@ -421,7 +421,7 @@ class BrowserExtractActivity : Activity() {
                 .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                 .setAllowedOverMetered(true)
                 .setAllowedOverRoaming(false)
-                .addRequestHeader("User-Agent", webView.settings.userAgentString.ifBlank { USER_AGENT })
+                .addRequestHeader("User-Agent", selectedRequestHeaders.entries.firstOrNull { it.key.equals("User-Agent", true) }?.value?.takeIf { it.isNotBlank() } ?: webView.settings.userAgentString.ifBlank { USER_AGENT })
                 .setDestinationInExternalPublicDir(
                     Environment.DIRECTORY_MOVIES,
                     "VideoStudio/${System.currentTimeMillis()}_$fileName"
@@ -435,10 +435,13 @@ class BrowserExtractActivity : Activity() {
                 ?: CookieManager.getInstance().getCookie(media)?.let {
                 if (it.isNotBlank()) request.addRequestHeader("Cookie", it)
             }
+            Diagnostics.record(this, "动态识别-下载", "正在提交系统下载任务", "MIME=$selectedMediaMime; Referer=${selectedRequestHeaders.containsKey("Referer")}; Cookie=${selectedRequestHeaders.containsKey("Cookie")}; UA=${selectedRequestHeaders.containsKey("User-Agent")}")
+            downloadButton.isEnabled = false
+            downloadButton.text = "正在创建下载任务…"
             val manager = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
             val downloadId = manager.enqueue(request)
             Diagnostics.record(this, "动态识别-下载", "系统下载任务已创建", "DownloadManager ID=$downloadId; MIME=$selectedMediaMime")
-            Toast.makeText(this, "下载任务已加入队列", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "下载任务已加入队列，可在「任务」页查看状态", Toast.LENGTH_LONG).show()
             finish()
         } catch (e: Exception) {
             Diagnostics.record(this, "动态识别-下载", "创建下载任务失败", "${e.javaClass.simpleName}: ${e.message}")

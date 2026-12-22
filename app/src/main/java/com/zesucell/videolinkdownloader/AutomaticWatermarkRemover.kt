@@ -13,6 +13,8 @@ import android.net.Uri
  * cleanup, not semantic AI inpainting.
  */
 object AutomaticWatermarkRemover {
+    fun cancel() = WatermarkExporter.cancel()
+
     interface Callback {
         fun onProgress(message: String)
         fun onCompleted(output: Uri, detectedCount: Int)
@@ -74,6 +76,10 @@ object AutomaticWatermarkRemover {
                     callback = object : WatermarkExporter.Callback {
                         override fun onCompleted(output: Uri) {
                             callback.onCompleted(output, targets.size)
+                        }
+
+                        override fun onProgress(percent: Int) {
+                            callback.onProgress("正在导出处理视频：$percent%")
                         }
 
                         override fun onError(message: String) {

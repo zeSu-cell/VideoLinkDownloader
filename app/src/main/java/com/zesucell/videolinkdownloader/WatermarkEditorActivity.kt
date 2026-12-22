@@ -2,33 +2,30 @@ package com.zesucell.videolinkdownloader
 
 import android.app.Activity
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.net.Uri
-import android.net.Uri
 import android.os.Bundle
-import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.MediaController
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import android.widget.VideoView
-import android.widget.MediaController
-import android.graphics.Color
-import kotlin.math.max
-import kotlin.math.min
+import androidx.media3.common.util.UnstableApi
 
+@OptIn(UnstableApi::class)
 class WatermarkEditorActivity : Activity() {
     private lateinit var overlay: RegionOverlay
     private lateinit var video: VideoView
     private lateinit var info: TextView
-    private var effect = "马赛克"
-    private var strength = 55
+    private var opacity = 85
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -42,18 +39,17 @@ class WatermarkEditorActivity : Activity() {
             setPadding(18, 22, 18, 18)
             setBackgroundColor(Color.rgb(10, 13, 28))
         }
-        val title = TextView(this).apply {
+        root.addView(TextView(this).apply {
             text = "AI 视频去水印"
             textSize = 24f
             setTextColor(Color.WHITE)
             setTypeface(typeface, android.graphics.Typeface.BOLD)
-        }
-        root.addView(title)
+        })
         root.addView(TextView(this).apply {
-            text = "本地编辑 · 手动选区"
+            text = "本地视频 · 手动遮挡区域"
             textSize = 13f
             setTextColor(Color.LTGRAY)
-            setPadding(0, 6, 0, 14)
+            setPadding(0, 6, 0, 12)
         })
 
         val preview = FrameLayout(this).apply {
@@ -72,73 +68,83 @@ class WatermarkEditorActivity : Activity() {
         ))
         root.addView(preview)
 
+        info = TextView(this).apply {
+            text = "正在载入本地视频…"
+            textSize = 12f
+            setTextColor(Color.LTGRAY)
+            setPadding(0, 10, 0, 8)
+        }
+        root.addView(info)
+
         val controller = MediaController(this)
         controller.setAnchorView(preview)
         video.setMediaController(controller)
         video.setVideoURI(uri)
-        video.setOnPreparedListener { player ->
-            player.isLooping = false
+        video.setOnPreparedListener {
             video.start()
-            info.text = "视频已载入。拖动画面中的矩形可调整遮罩位置。"
+            info.text = "视频已载入。点击“添加区域”，再拖动矩形覆盖水印。"
+        }
+        video.setOnErrorListener { _, what, extra ->
+            info.text = "视频预览失败（$what/$extra），仍可尝试使用本地文件导出。"
+            true
         }
 
-        info = TextView(this).apply {
-            text = "正在载入视频…"
-            textSize = 12f
-            setTextColor(Color.LTGRAY)
-            setPadding(0, 10, 0, 10)
-        }
-        root.addView(info)
-
-        val tools = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        tools.addView(toolButton("＋ 添加区域") {
+        val regionButtons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        regionButtons.addView(toolButton("＋ 添加区域") {
             overlay.addRegion()
-            info.text = "已添加遮罩区域。拖动矩形可调整位置。"
+            info.text = "已添加遮挡区域。拖动矩形调整位置。"
         }, weightParams())
-        tools.addView(toolButton("删除选中") {
+        regionButtons.addView(toolButton("删除选中") {
             if (overlay.removeSelected()) info.text = "已删除选中区域。"
-            else info.text = "请先选中一个区域。"
+            else info.text = "请先点选一个区域。"
         }, weightParams())
-        root.addView(tools)
-
-        val effects = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        effects.addView(toolButton("马赛克") {
-            effect = "马赛克"
-            overlay.invalidate()
-            info.text = "已选择马赛克效果（强度 $strength）。"
-        }, weightParams())
-        effects.addView(toolButton("模糊") {
-            effect = "模糊"
-            overlay.invalidate()
-            info.text = "已选择模糊效果（强度 $strength）。"
-        }, weightParams())
-        root.addView(effects)
+        root.addView(regionButtons)
 
         root.addView(TextView(this).apply {
-            text = "遮挡不透明度："
+            text = "遮挡不透明度：$opacity%"
             setTextColor(Color.WHITE)
             textSize = 13f
             setPadding(0, 8, 0, 0)
         })
         root.addView(SeekBar(this).apply {
             max = 100
-            progress = strength
+            progress = opacity
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) {
-                    strength = value
-                    info.text = "遮挡不透明度：$strength%"
+                    opacity = value
+                    info.text = "遮挡不透明度：$opacity%"
                 }
                 override fun onStartTrackingTouch(bar: SeekBar?) {}
                 override fun onStopTrackingTouch(bar: SeekBar?) {}
             })
         })
 
-        root.addView(toolButton("导出处理后视频") {
-            Toast.makeText(
-                this,
-                "编辑选区已可用；视频逐帧渲染与导出引擎仍在开发，当前不会生成假文件。",
-                Toast.LENGTH_LONG
-            ).show()
+        root.addView(toolButton("导出遮挡后的视频") {
+            val regions = overlay.snapshot()
+            if (regions.isEmpty()) {
+                info.text = "请先添加至少一个遮挡区域。"
+                return@toolButton
+            }
+            video.pause()
+            info.text = "正在本地逐帧处理并导出…请保持应用打开。"
+            WatermarkExporter.export(
+                this, uri, regions, 100 + opacity * 155 / 100,
+                object : WatermarkExporter.Callback {
+                    override fun onCompleted(output: Uri) {
+                        info.text = "导出完成：视频已保存到 Movies/VideoStudio。"
+                        Toast.makeText(
+                            this@WatermarkEditorActivity,
+                            "处理完成，视频已保存到 Movies/VideoStudio。",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+
+                    override fun onError(message: String) {
+                        info.text = "导出失败：$message"
+                        Toast.makeText(this@WatermarkEditorActivity, message, Toast.LENGTH_LONG).show()
+                    }
+                }
+            )
         }.apply { setBackgroundColor(Color.rgb(94, 76, 190)) },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 50).apply {
                 topMargin = 8
@@ -175,10 +181,7 @@ class WatermarkEditorActivity : Activity() {
         private var lastY = 0f
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
-        init {
-            isClickable = true
-            regions.add(RectF(0.68f, 0.04f, 0.96f, 0.18f))
-        }
+        init { isClickable = true }
 
         fun addRegion() {
             regions.add(RectF(0.35f, 0.38f, 0.65f, 0.58f))
@@ -212,7 +215,7 @@ class WatermarkEditorActivity : Activity() {
                 canvas.drawRect(rect, paint)
                 paint.style = Paint.Style.FILL
                 paint.textSize = 28f
-                canvas.drawText("遮罩 ${index + 1}", rect.left + 8f, rect.top + 30f, paint)
+                canvas.drawText("区域 ${index + 1}", rect.left + 8f, rect.top + 30f, paint)
             }
         }
 
@@ -232,12 +235,12 @@ class WatermarkEditorActivity : Activity() {
                     if (selected in regions.indices && width > 0 && height > 0) {
                         val dx = (event.x - lastX) / width
                         val dy = (event.y - lastY) / height
-                        val r = regions[selected]
-                        val w = r.width()
-                        val h = r.height()
-                        val left = (r.left + dx).coerceIn(0f, 1f - w)
-                        val top = (r.top + dy).coerceIn(0f, 1f - h)
-                        r.set(left, top, left + w, top + h)
+                        val region = regions[selected]
+                        val w = region.width()
+                        val h = region.height()
+                        val left = (region.left + dx).coerceIn(0f, 1f - w)
+                        val top = (region.top + dy).coerceIn(0f, 1f - h)
+                        region.set(left, top, left + w, top + h)
                         lastX = event.x
                         lastY = event.y
                         invalidate()

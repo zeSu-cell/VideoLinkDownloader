@@ -322,7 +322,7 @@ class WatermarkEditorActivity : Activity() {
                 setCancelable(false)
                 show()
             }
-            VideoEnhanceExporter.export(this, uri, 1, object : VideoEnhanceExporter.Callback {
+            VideoEnhanceExporter.export(this, uri, enhanceLevel, object : VideoEnhanceExporter.Callback {
                 override fun onCompleted(output: Uri) {
                     progress.dismiss()
                     info.text = "整段视频画质增强完成，已保存到 Movies/VideoStudio。原视频保持不变。"

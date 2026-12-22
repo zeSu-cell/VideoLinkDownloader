@@ -119,7 +119,34 @@ object LocalTextScanner {
                             }
                         } catch (_: Exception) { }
 
-                        frameBoxes.forEach { (bounds, text) ->
+                        // The Chinese and Latin recognizers can report the same glyph
+                        // block. Merge near-identical boxes before temporal association so a
+                        // duplicate from the second recognizer cannot become a second track.
+                        val uniqueFrameBoxes = mutableListOf<Pair<RectF, String>>()
+                        frameBoxes.forEach { candidate ->
+                            val box = candidate.first
+                            val duplicateIndex = uniqueFrameBoxes.indexOfFirst { existing ->
+                                val other = existing.first
+                                val left = max(box.left, other.left)
+                                val top = max(box.top, other.top)
+                                val right = min(box.right, other.right)
+                                val bottom = min(box.bottom, other.bottom)
+                                val intersection = (right - left).coerceAtLeast(0f) *
+                                    (bottom - top).coerceAtLeast(0f)
+                                val smallerArea = min(
+                                    box.width() * box.height(),
+                                    other.width() * other.height()
+                                ).coerceAtLeast(0.000001f)
+                                intersection / smallerArea >= 0.72f
+                            }
+                            if (duplicateIndex < 0) {
+                                uniqueFrameBoxes.add(RectF(box) to candidate.second)
+                            } else if (candidate.second.length > uniqueFrameBoxes[duplicateIndex].second.length) {
+                                uniqueFrameBoxes[duplicateIndex] = RectF(box) to candidate.second
+                            }
+                        }
+
+                        uniqueFrameBoxes.forEach { (bounds, text) ->
                             if (bounds.width() < 0.012f || bounds.height() < 0.008f ||
                                 bounds.width() > 0.85f || bounds.height() > 0.45f
                             ) return@forEach

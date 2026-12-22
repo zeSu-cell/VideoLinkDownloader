@@ -1,0 +1,93 @@
+package com.zesucell.videolinkdownloader
+
+import android.content.ContentValues
+import android.content.Context
+import android.graphics.Bitmap
+import android.media.MediaMetadataRetriever
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.os.Handler
+import android.os.Looper
+import android.provider.MediaStore
+import java.io.File
+import java.io.FileOutputStream
+import kotlin.concurrent.thread
+
+/** Extracts the frame at the editor playhead and upscales that still image locally. */
+object VideoFrameUpscaler {
+    interface Callback {
+        fun onStarted()
+        fun onCompleted(uri: Uri, backend: String)
+        fun onError(message: String)
+    }
+
+    fun upscaleCurrentFrame(context: Context, source: Uri, timeMs: Long, callback: Callback) {
+        val app = context.applicationContext
+        val main = Handler(Looper.getMainLooper())
+        thread(name = "video-frame-extract") {
+            val workDir = File(app.cacheDir, "ai-frame-work").apply { mkdirs() }
+            val input = File(workDir, "frame_input.jpg")
+            val output = File(workDir, "frame_upscaled.jpg")
+            val retriever = MediaMetadataRetriever()
+            try {
+                if (!RealEsrganRuntime.isInstalled(app)) throw IllegalStateException("请先在首页安装本地 AI 超分引擎。")
+                retriever.setDataSource(app, source)
+                val frame = retriever.getFrameAtTime(timeMs.coerceAtLeast(0L) * 1000L, MediaMetadataRetriever.OPTION_CLOSEST)
+                    ?: throw IllegalStateException("无法读取当前时间点的视频画面。")
+                try {
+                    FileOutputStream(input).use { stream ->
+                        if (!frame.compress(Bitmap.CompressFormat.JPEG, 96, stream)) throw IllegalStateException("无法保存待处理画面。")
+                    }
+                } finally { frame.recycle() }
+                main.post { callback.onStarted() }
+                RealEsrganRuntime.upscaleFrame(app, input, output, 4, object : RealEsrganRuntime.ProcessCallback {
+                    override fun onComplete(outputFile: File, backend: String) {
+                        try {
+                            val saved = publishImage(app, outputFile)
+                            input.delete(); output.delete()
+                            main.post { callback.onCompleted(saved, backend) }
+                        } catch (error: Exception) {
+                            input.delete(); output.delete()
+                            main.post { callback.onError(error.message ?: "保存 AI 增强图片失败。") }
+                        }
+                    }
+                    override fun onError(message: String) {
+                        input.delete(); output.delete()
+                        main.post { callback.onError(message) }
+                    }
+                })
+            } catch (error: Exception) {
+                input.delete(); output.delete()
+                main.post { callback.onError(error.message ?: "提取视频画面失败。") }
+            } finally { try { retriever.release() } catch (_: Exception) { } }
+        }
+    }
+
+    private fun publishImage(context: Context, source: File): Uri {
+        val name = "VideoStudio_AI_" + System.currentTimeMillis() + ".jpg"
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val values = ContentValues().apply {
+                put(MediaStore.Images.Media.DISPLAY_NAME, name)
+                put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+                put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/VideoStudio")
+                put(MediaStore.Images.Media.IS_PENDING, 1)
+            }
+            val resolver = context.contentResolver
+            val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                ?: throw IllegalStateException("无法在相册创建图片。")
+            try {
+                resolver.openOutputStream(uri)?.use { out -> source.inputStream().use { it.copyTo(out) } }
+                    ?: throw IllegalStateException("无法写入增强图片。")
+                resolver.update(uri, ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }, null, null)
+                return uri
+            } catch (error: Exception) { resolver.delete(uri, null, null); throw error }
+        }
+        val directory = context.getExternalFilesDir(Environment.DIRECTORY_PICTURES)
+            ?: throw IllegalStateException("无法访问应用图片目录。")
+        if (!directory.exists() && !directory.mkdirs()) throw IllegalStateException("无法创建图片目录。")
+        val destination = File(directory, name)
+        source.copyTo(destination, overwrite = false)
+        return Uri.fromFile(destination)
+    }
+}

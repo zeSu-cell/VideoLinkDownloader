@@ -73,63 +73,57 @@ class MainActivity : Activity() {
         LinearLayout.LayoutParams(width, height)
 
     private fun showHome() {
-        val scroll = ScrollView(this).apply { background = GlassUi.page(this@MainActivity); isFillViewport = true }
+        val scroll = ScrollView(this).apply {
+            background = GlassUi.page(this@MainActivity)
+            isFillViewport = true
+            clipToPadding = false
+        }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(22), dp(18), dp(22), dp(28))
         }
         scroll.addView(root)
 
-        root.addView(space(48), params(height = dp(48)))
+        // Keep the calm scenic breathing space above the primary link card.
+        root.addView(space(220), params(height = dp(220)))
 
         val inputPanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = GlassUi.surface(this@MainActivity, 24)
-            setPadding(dp(18), dp(18), dp(18), dp(16))
-            elevation = dp(8).toFloat()
+            background = GlassUi.surface(this@MainActivity, 24, true)
+            setPadding(dp(14), dp(14), dp(14), dp(13))
+            elevation = dp(9).toFloat()
         }
-        val intro = LinearLayout(this).apply {
+        val inputRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-        }
-        val linkIcon = text("↗", 30f, Color.rgb(48, 117, 232), true).apply {
-            gravity = Gravity.CENTER
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(18).toFloat()
-                setColor(Color.argb(48, 70, 145, 255))
-            }
-        }
-        intro.addView(linkIcon, LinearLayout.LayoutParams(dp(58), dp(58)).apply { marginEnd = dp(12) })
-        val introText = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        introText.addView(text("粘贴视频链接或分享文案", 17f, white, true), params())
-        introText.addView(text("支持抖音、快手、B站等平台，智能解析", 12f, muted).apply {
-            setPadding(0, dp(4), 0, 0)
-        }, params())
-        intro.addView(introText, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        inputPanel.addView(intro, params())
-        linkInput = EditText(this).apply {
-            hint = "粘贴抖音分享内容或视频链接"
-            textSize = 13f
-            setSingleLine(false)
-            minLines = 2
-            maxLines = 4
-            gravity = Gravity.TOP or Gravity.START
-            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-            setTextColor(white)
-            setHintTextColor(muted)
-            setPadding(dp(13), dp(13), dp(13), dp(13))
             background = GlassUi.field(this@MainActivity)
+            setPadding(dp(12), dp(5), dp(5), dp(5))
         }
-        inputPanel.addView(linkInput, params().apply { topMargin = dp(16) })
-        linkInput.minHeight = dp(54)
-        inputPanel.addView(actionButton("↓  粘贴后解析").apply {
+        inputRow.addView(text("↗", 27f, Color.rgb(45, 133, 244), true).apply {
+            gravity = Gravity.CENTER
+        }, LinearLayout.LayoutParams(dp(42), dp(48)))
+        linkInput = EditText(this).apply {
+            hint = "请输入视频链接…"
+            textSize = 15f
+            setSingleLine(true)
+            maxLines = 1
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            setTextColor(white)
+            setHintTextColor(Color.rgb(125, 139, 164))
+            setPadding(dp(5), 0, dp(4), 0)
+            background = null
+        }
+        inputRow.addView(linkInput, LinearLayout.LayoutParams(0, dp(48), 1f))
+        val parseButton = actionButton("↓ 解析").apply {
             background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-                intArrayOf(Color.rgb(94, 169, 250), Color.rgb(48, 126, 238))).apply {
-                cornerRadius = dp(28).toFloat()
-                setStroke(dp(1), Color.argb(110, 255, 255, 255))
+                intArrayOf(Color.rgb(67, 157, 255), Color.rgb(43, 124, 239))).apply {
+                cornerRadius = dp(18).toFloat()
+                setStroke(dp(1), Color.argb(115, 255, 255, 255))
             }
             setTextColor(Color.WHITE)
+            minHeight = dp(48)
+            minimumHeight = dp(48)
+            setPadding(dp(12), 0, dp(12), 0)
             setOnClickListener {
                 val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
                 val clip = clipboard.primaryClip
@@ -138,76 +132,184 @@ class MainActivity : Activity() {
                 }
                 startDirectDownload()
             }
-        }, params().apply { topMargin = dp(14) })
-        inputPanel.addView(actionButton("▣  打开下载  ↓").apply {
-            setOnClickListener { showTasks() }
-        }, params().apply { topMargin = dp(12) })
+        }
+        inputRow.addView(parseButton, LinearLayout.LayoutParams(dp(104), dp(48)))
+        inputPanel.addView(inputRow, params())
+        inputPanel.addView(text("♧  支持抖音、快手、B站等平台链接", 12f, muted).apply {
+            setPadding(dp(5), dp(10), dp(4), 0)
+        }, params())
         root.addView(inputPanel, params())
-        root.addView(space(24), params(height = dp(24)))
-        val featureHeading = LinearLayout(this).apply {
+        root.addView(space(18), params(height = dp(18)))
+
+        val heading = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        featureHeading.addView(text("▦", 24f, Color.rgb(56, 139, 244), true), LinearLayout.LayoutParams(dp(34), -2))
-        featureHeading.addView(text("核心功能", 19f, white, true), params())
-        root.addView(featureHeading, params())
-        root.addView(text("强大实用的视频处理工具", 12f, muted).apply { setPadding(0, dp(4), 0, dp(12)) }, params())
+        heading.addView(text("▦", 23f, Color.rgb(48, 132, 239), true),
+            LinearLayout.LayoutParams(dp(32), ViewGroup.LayoutParams.WRAP_CONTENT))
+        heading.addView(text("视频工具", 19f, white, true), params())
+        root.addView(heading, params())
+        root.addView(text("常用功能，一触即达", 12f, muted).apply {
+            setPadding(0, dp(3), 0, dp(11))
+        }, params())
 
         data class Feature(val icon: String, val title: String, val description: String, val tint: Int, val action: () -> Unit)
-        val cards = listOf(
-            Feature("↓", "视频下载", "下载各大平台视频到本地", Color.rgb(125, 105, 239)) { startDirectDownload() },
-            Feature("◇", "AI 去水印", "智能识别并去除视频水印", Color.rgb(28, 178, 190)) { openVideoPicker() },
-            Feature("✦", "AI 超分引擎", "提升视频画质，支持高清增强", Color.rgb(232, 91, 157)) { openVideoPicker() }
+        val features = listOf(
+            Feature("◇", "视频去水印", "识别并手动调整", Color.rgb(47, 139, 244)) { openVideoPicker() },
+            Feature("HD", "画质增强", "修复与清晰度提升", Color.rgb(145, 91, 226)) { openVideoPicker() },
+            Feature("▣", "视频下载", "粘贴链接快速解析", Color.rgb(255, 133, 75)) { linkInput.requestFocus(); showKeyboardAndPasteHint() },
+            Feature("♫", "音频提取", "从本地视频选择素材", Color.rgb(38, 181, 158)) { openVideoPicker() },
+            Feature("↓", "下载任务", "查看进度与下载记录", Color.rgb(42, 145, 235)) { showTasks() },
+            Feature("▤", "本地文件", "浏览已保存的媒体", Color.rgb(31, 181, 174)) { openLocalFiles() }
         )
-        cards.forEach { item ->
-            val card = LinearLayout(this).apply {
+        features.chunked(2).forEach { pair ->
+            val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                background = GlassUi.surface(this@MainActivity, 20)
-                setPadding(dp(14), dp(10), dp(14), dp(10))
-                elevation = dp(7).toFloat()
-                minimumHeight = dp(76)
-                isClickable = true
-                isFocusable = true
-                foreground = RippleDrawable(
-                    ColorStateList.valueOf(Color.argb(34, 67, 132, 210)),
-                    null,
-                    GradientDrawable().apply { cornerRadius = dp(20).toFloat() }
-                )
-                setOnClickListener { item.action() }
             }
-            val iconBubble = text(item.icon, 27f, item.tint, true).apply {
-                gravity = Gravity.CENTER
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(Color.argb(42, Color.red(item.tint), Color.green(item.tint), Color.blue(item.tint)))
-                    setStroke(dp(1), Color.argb(48, Color.red(item.tint), Color.green(item.tint), Color.blue(item.tint)))
+            pair.forEachIndexed { index, item ->
+                val card = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    background = GlassUi.surface(this@MainActivity, 20, true)
+                    setPadding(dp(11), dp(12), dp(8), dp(12))
+                    elevation = dp(6).toFloat()
+                    minimumHeight = dp(78)
+                    isClickable = true
+                    isFocusable = true
+                    foreground = RippleDrawable(ColorStateList.valueOf(Color.argb(34, 67, 132, 210)), null,
+                        GradientDrawable().apply { cornerRadius = dp(20).toFloat() })
+                    setOnClickListener { item.action() }
                 }
+                val icon = text(item.icon, if (item.icon.length > 1) 16f else 24f, item.tint, true).apply {
+                    gravity = Gravity.CENTER
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(Color.argb(40, Color.red(item.tint), Color.green(item.tint), Color.blue(item.tint)))
+                        setStroke(dp(1), Color.argb(55, Color.red(item.tint), Color.green(item.tint), Color.blue(item.tint)))
+                    }
+                }
+                card.addView(icon, LinearLayout.LayoutParams(dp(43), dp(43)).apply { marginEnd = dp(9) })
+                val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                labels.addView(text(item.title, 14f, white, true), params())
+                labels.addView(text(item.description, 10f, muted).apply {
+                    maxLines = 1
+                    setPadding(0, dp(4), 0, 0)
+                }, params())
+                card.addView(labels, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                row.addView(card, LinearLayout.LayoutParams(0, dp(82), 1f).apply {
+                    if (index == 0) marginEnd = dp(8) else marginStart = dp(8)
+                })
             }
-            card.addView(iconBubble, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(14) })
-            val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-            labels.addView(text(item.title, 16f, white, true), params())
-            labels.addView(text(item.description, 12f, muted).apply { setPadding(0, dp(4), 0, 0) }, params())
-            card.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
-            card.addView(text("›", 28f, muted, false), LinearLayout.LayoutParams(dp(24), -2))
-            root.addView(card, params().apply { bottomMargin = dp(10) })
+            if (pair.size == 1) row.addView(View(this), LinearLayout.LayoutParams(0, dp(82), 1f).apply { marginStart = dp(8) })
+            root.addView(row, params().apply { bottomMargin = dp(9) })
         }
-        root.addView(GlassUi.surface(this, 18).let { note ->
-            TextView(this).apply {
-                text = "ℹ  支持多平台视频解析与下载，操作简单，功能强大"
-                textSize = 12f
-                setTextColor(muted)
-                setPadding(dp(14), dp(14), dp(14), dp(14))
-                background = note
-            }
-        }, params().apply { topMargin = dp(4) })
 
-        statusText = text("准备就绪。视频默认在本地处理；联网增强前会单独征求确认。", 12f, muted)
-        statusText.setPadding(dp(2), dp(12), dp(2), dp(8))
+        val note = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = GlassUi.surface(this@MainActivity, 18, true)
+            setPadding(dp(14), dp(13), dp(14), dp(13))
+            elevation = dp(3).toFloat()
+        }
+        note.addView(text("▰", 20f, Color.rgb(42, 132, 238), true),
+            LinearLayout.LayoutParams(dp(34), ViewGroup.LayoutParams.WRAP_CONTENT))
+        note.addView(text("支持常见视频格式，下载后保存到本地", 12f, muted), params())
+        root.addView(note, params().apply { topMargin = dp(3) })
+
+        root.addView(text("下载任务", 19f, white, true).apply {
+            setPadding(dp(2), dp(20), 0, dp(9))
+        }, params())
+        addHomeTaskPreview(root)
+        statusText = text("准备就绪 · 本地处理优先", 11f, muted)
+        statusText.setPadding(dp(2), dp(10), dp(2), dp(8))
         root.addView(statusText, params())
         setPage(scroll, "home")
     }
 
+    private fun showKeyboardAndPasteHint() {
+        linkInput.requestFocus()
+        val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+        val clip = clipboard.primaryClip
+        if (linkInput.text.isNullOrBlank() && clip != null && clip.itemCount > 0) {
+            linkInput.setText(clip.getItemAt(0).coerceToText(this).toString())
+        }
+        (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager)
+            .showSoftInput(linkInput, InputMethodManager.SHOW_IMPLICIT)
+    }
+
+    private fun addHomeTaskPreview(root: LinearLayout) {
+        val manager = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        val query = DownloadManager.Query().setFilterByStatus(
+            DownloadManager.STATUS_PENDING or DownloadManager.STATUS_RUNNING or
+                DownloadManager.STATUS_PAUSED or DownloadManager.STATUS_SUCCESSFUL or DownloadManager.STATUS_FAILED
+        )
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GlassUi.surface(this@MainActivity, 19, true)
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            elevation = dp(4).toFloat()
+        }
+        var shown = 0
+        manager.query(query)?.use { cursor ->
+            val titleIndex = cursor.getColumnIndex(DownloadManager.COLUMN_TITLE)
+            val statusIndex = cursor.getColumnIndex(DownloadManager.COLUMN_STATUS)
+            val doneIndex = cursor.getColumnIndex(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)
+            val totalIndex = cursor.getColumnIndex(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)
+            while (cursor.moveToNext() && shown < 2) {
+                val title = if (titleIndex >= 0) cursor.getString(titleIndex) ?: "下载文件" else "下载文件"
+                val status = if (statusIndex >= 0) cursor.getInt(statusIndex) else -1
+                val done = if (doneIndex >= 0) cursor.getLong(doneIndex) else 0L
+                val total = if (totalIndex >= 0) cursor.getLong(totalIndex) else -1L
+                val label = when (status) {
+                    DownloadManager.STATUS_RUNNING -> "下载中"
+                    DownloadManager.STATUS_PENDING -> "等待中"
+                    DownloadManager.STATUS_PAUSED -> "已暂停"
+                    DownloadManager.STATUS_SUCCESSFUL -> "下载完成"
+                    DownloadManager.STATUS_FAILED -> "下载失败"
+                    else -> "状态未知"
+                }
+                val tint = when (status) {
+                    DownloadManager.STATUS_RUNNING -> Color.rgb(45, 139, 211)
+                    DownloadManager.STATUS_SUCCESSFUL -> Color.rgb(37, 157, 112)
+                    DownloadManager.STATUS_FAILED -> Color.rgb(195, 70, 70)
+                    DownloadManager.STATUS_PAUSED -> Color.rgb(207, 139, 45)
+                    else -> muted
+                }
+                val line = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(0, if (shown == 0) 0 else dp(11), 0, if (shown == 0) dp(8) else 0)
+                }
+                val details = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                details.addView(text(title, 13f, white, true).apply { maxLines = 1 }, params())
+                val sizeText = if (total > 0L) "${(done.toDouble() / total.toDouble() * 100).toInt().coerceIn(0, 100)}% · ${done / 1024 / 1024} / ${total / 1024 / 1024} MB" else label
+                details.addView(text("$label  ·  $sizeText", 11f, tint).apply { setPadding(0, dp(4), 0, 0) }, params())
+                line.addView(details, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                if (total > 0L && status != DownloadManager.STATUS_FAILED) {
+                    val bar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+                        max = 100
+                        progress = (done.toDouble() / total.toDouble() * 100).toInt().coerceIn(0, 100)
+                        progressTintList = ColorStateList.valueOf(tint)
+                    }
+                    card.addView(line, params())
+                    card.addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(4)).apply { topMargin = dp(7) })
+                } else card.addView(line, params())
+                shown++
+            }
+        }
+        if (shown == 0) {
+            card.addView(text("暂无下载记录", 13f, muted).apply { gravity = Gravity.CENTER; setPadding(0, dp(8), 0, dp(8)) }, params())
+        }
+        card.isClickable = true
+        card.setOnClickListener { showTasks() }
+        root.addView(card, params())
+        root.addView(text("查看全部任务  ›", 12f, Color.rgb(47, 125, 220), true).apply {
+            gravity = Gravity.END
+            setPadding(0, dp(9), dp(4), 0)
+            setOnClickListener { showTasks() }
+        }, params())
+    }
     private fun space(height: Int): View = View(this).apply { layoutParams = params(height = height) }
 
     private fun actionButton(label: String) = Button(this).apply {

@@ -72,7 +72,9 @@ object VideoEnhanceExporter {
                         busy.set(false)
                         main.post { callback.onProgress(100); callback.onCompleted(saved) }
                     } catch (error: Exception) {
-                        output.delete(); busy.set(false)
+                        stopProgressPolling()
+                        output.delete()
+                        busy.set(false)
                         main.post { callback.onError(error.message ?: "保存增强视频失败。") }
                     }
                 }

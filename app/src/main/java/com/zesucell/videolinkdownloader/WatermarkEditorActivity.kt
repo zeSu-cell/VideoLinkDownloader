@@ -336,6 +336,10 @@ class WatermarkEditorActivity : Activity() {
             })
         }.apply { background = GlassUi.button(this@WatermarkEditorActivity) },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 48).apply { topMargin = 4 })
+        root.addView(toolButton("安装 / 检查本地 AI 超分引擎") {
+            installAiEngine()
+        }.apply { background = GlassUi.button(this@WatermarkEditorActivity) },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 44).apply { topMargin = 8 })
         root.addView(TextView(this).apply {
             text = "AI 超分当前画面：读取播放头所在帧，使用本地 Real-ESRGAN 放大 4 倍并保存为图片；不会改动原视频。"
             textSize = 11f
@@ -404,6 +408,65 @@ class WatermarkEditorActivity : Activity() {
                 topMargin = 8
             })
         setContentView(scroll)
+    }
+
+    private fun installAiEngine() {
+        if (RealEsrganRuntime.isInstalled(this)) {
+            android.app.AlertDialog.Builder(this)
+                .setTitle("AI 超分引擎已就绪")
+                .setMessage("本地 Real-ESRGAN 模型已安装，可用于当前画面 AI 超分。整段视频逐帧 AI 超分仍在开发。")
+                .setPositiveButton("知道了", null)
+                .show()
+            return
+        }
+        val progress = android.app.ProgressDialog(this).apply {
+            setTitle("安装本地 AI 超分引擎")
+            setMessage("正在下载开源运行文件和模型，请保持网络连接…")
+            setProgressStyle(android.app.ProgressDialog.STYLE_HORIZONTAL)
+            isIndeterminate = true
+            setCancelable(false)
+            show()
+        }
+        RealEsrganRuntime.install(this, object : RealEsrganRuntime.InstallCallback {
+            override fun onProgress(percent: Int, downloadedBytes: Long, totalBytes: Long) {
+                runOnUiThread {
+                    if (isFinishing) return@runOnUiThread
+                    progress.isIndeterminate = percent < 0
+                    if (percent >= 0) progress.progress = percent
+                    val done = downloadedBytes / (1024.0 * 1024.0)
+                    val total = if (totalBytes > 0) totalBytes / (1024.0 * 1024.0) else 0.0
+                    progress.setMessage(if (total > 0) {
+                        String.format(java.util.Locale.getDefault(), "下载中：%.1f / %.1f MB", done, total)
+                    } else {
+                        String.format(java.util.Locale.getDefault(), "已下载：%.1f MB", done)
+                    })
+                }
+            }
+            override fun onComplete(result: RealEsrganRuntime.InstallResult) {
+                runOnUiThread {
+                    if (!isFinishing) {
+                        progress.dismiss()
+                        android.app.AlertDialog.Builder(this@WatermarkEditorActivity)
+                            .setTitle("AI 超分引擎安装完成")
+                            .setMessage("模型已保存在手机本地。当前可用于视频单帧 AI 超分；整段视频 AI 超分尚未接入。")
+                            .setPositiveButton("完成", null)
+                            .show()
+                    }
+                }
+            }
+            override fun onError(message: String) {
+                runOnUiThread {
+                    if (!isFinishing) {
+                        progress.dismiss()
+                        android.app.AlertDialog.Builder(this@WatermarkEditorActivity)
+                            .setTitle("安装失败")
+                            .setMessage(message)
+                            .setPositiveButton("知道了", null)
+                            .show()
+                    }
+                }
+            }
+        })
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()

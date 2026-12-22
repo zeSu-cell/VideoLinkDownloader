@@ -37,16 +37,8 @@ class PixelateRegionEffect(
         blockSizePx: Float
     ) : BaseGlShaderProgram(useHdr, 1) {
         private val program: GlProgram
-        private val packedRegions = FloatArray(MAX_REGIONS * 4)
 
         init {
-            regions.forEachIndexed { index, rect ->
-                val offset = index * 4
-                packedRegions[offset] = rect.left.coerceIn(0f, 1f)
-                packedRegions[offset + 1] = rect.top.coerceIn(0f, 1f)
-                packedRegions[offset + 2] = rect.right.coerceIn(0f, 1f)
-                packedRegions[offset + 3] = rect.bottom.coerceIn(0f, 1f)
-            }
             try {
                 program = GlProgram(
                     context,
@@ -66,7 +58,17 @@ class PixelateRegionEffect(
             val identity = GlUtil.create4x4IdentityMatrix()
             program.setFloatsUniform("uTransformationMatrix", identity)
             program.setFloatsUniform("uTexTransformationMatrix", identity)
-            program.setFloatsUniform("uRegions", packedRegions)
+            regions.forEachIndexed { index, rect ->
+                program.setFloatsUniform(
+                    "uRegion$index",
+                    floatArrayOf(
+                        rect.left.coerceIn(0f, 1f),
+                        rect.top.coerceIn(0f, 1f),
+                        rect.right.coerceIn(0f, 1f),
+                        rect.bottom.coerceIn(0f, 1f)
+                    )
+                )
+            }
             program.setIntUniform("uRegionCount", regions.size)
             program.setIntUniform("uMode", mode.coerceIn(0, 1))
             program.setFloatUniform("uBlockSizePx", blockSizePx.coerceIn(4f, 64f))

@@ -146,7 +146,15 @@ class WatermarkEditorActivity : Activity() {
             val progress = android.app.ProgressDialog(this).apply {
                 setTitle("自动去水印")
                 setMessage("正在本地识别固定文字水印…")
-                setCancelable(false)
+                setProgressStyle(android.app.ProgressDialog.STYLE_HORIZONTAL)
+                max = 100
+                progress = 0
+                setCancelable(true)
+                setOnCancelListener {
+                    scanHandle?.cancel()
+                    AutomaticWatermarkRemover.cancel()
+                    info.text = "已请求取消自动去水印。"
+                }
                 show()
             }
             scanHandle = AutomaticWatermarkRemover.remove(
@@ -154,7 +162,12 @@ class WatermarkEditorActivity : Activity() {
                 object : AutomaticWatermarkRemover.Callback {
                     override fun onProgress(message: String) {
                         runOnUiThread {
-                            if (!isFinishing) progress.setMessage(message)
+                            if (!isFinishing) {
+                                progress.setMessage(message)
+                                val percent = message.substringAfterLast("：").substringBefore("%").toIntOrNull()
+                                if (percent != null) progress.progress = percent.coerceIn(0, 100)
+                                else progress.isIndeterminate = true
+                            }
                             info.text = message
                         }
                     }

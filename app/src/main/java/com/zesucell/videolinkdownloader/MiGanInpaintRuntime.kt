@@ -156,13 +156,16 @@ object MiGanInpaintRuntime {
         val wantedSide = max(max(region.width(), region.height()) * 3, 128)
         val side = min(wantedSide, min(source.width, source.height))
         require(side >= 32) { "视频画面尺寸太小，无法进行 MI-GAN 修复" }
+        require(region.width() <= side && region.height() <= side) {
+            "选区过大，请缩小水印修复区域后重试。"
+        }
         val centerX = (region.left + region.right) / 2
         val centerY = (region.top + region.bottom) / 2
         val cropLeft = (centerX - side / 2).coerceIn(0, source.width - side)
         val cropTop = (centerY - side / 2).coerceIn(0, source.height - side)
         val crop = Bitmap.createBitmap(source, cropLeft, cropTop, side, side)
         val scaled = Bitmap.createScaledBitmap(crop, INPUT_SIZE, INPUT_SIZE, true)
-        crop.recycle()
+        if (crop !== source) crop.recycle()
 
         val pixels = IntArray(INPUT_SIZE * INPUT_SIZE)
         scaled.getPixels(pixels, 0, INPUT_SIZE, 0, 0, INPUT_SIZE, INPUT_SIZE)

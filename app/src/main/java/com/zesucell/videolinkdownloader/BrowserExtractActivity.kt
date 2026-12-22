@@ -15,6 +15,8 @@ import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.webkit.WebResourceRequest
+import android.webkit.URLUtil
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -33,6 +35,7 @@ class BrowserExtractActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var downloadButton: Button
     private var selectedMediaUrl: String? = null
+    private var selectedMediaMime: String = "video/mp4"
     private val validatingUrls = ConcurrentHashMap.newKeySet<String>()
     private val handler = Handler(Looper.getMainLooper())
     private val poll = object : Runnable {
@@ -75,6 +78,11 @@ class BrowserExtractActivity : Activity() {
 
                 override fun onLoadResource(view: WebView?, url: String?) {
                     if (!url.isNullOrBlank()) observeCandidate(url)
+                }
+
+                override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): android.webkit.WebResourceResponse? {
+                    request?.url?.toString()?.let { observeCandidate(it) }
+                    return super.shouldInterceptRequest(view, request)
                 }
             }
         }
@@ -225,8 +233,9 @@ class BrowserExtractActivity : Activity() {
                             runOnUiThread {
                                 if (!isFinishing && !isDestroyed) {
                                     selectedMediaUrl = finalUrl
+                                    selectedMediaMime = if (mime.startsWith("video/")) mime else "video/mp4"
                                     downloadButton.isEnabled = true
-                                    status.text = "已验证视频文件，可以下载。"
+                                    status.text = "已验证视频文件（$selectedMediaMime），可以下载。"
                                 }
                             }
                         }
@@ -278,16 +287,20 @@ class BrowserExtractActivity : Activity() {
         val media = selectedMediaUrl ?: return
         try {
             val page = webView.url.orEmpty()
+            val fileName = URLUtil.guessFileName(
+                media, null, selectedMediaMime
+            ).substringAfterLast('/').replace(Regex("[^A-Za-z0-9._-]"), "_")
             val request = DownloadManager.Request(Uri.parse(media))
                 .setTitle("已识别的视频")
-                .setDescription("全能视频助手 · 动态网页识别")
+                .setDescription("视频工作站 · 动态网页识别")
+                .setMimeType(selectedMediaMime)
                 .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                 .setAllowedOverMetered(true)
                 .setAllowedOverRoaming(false)
                 .addRequestHeader("User-Agent", webView.settings.userAgentString.ifBlank { USER_AGENT })
                 .setDestinationInExternalPublicDir(
                     Environment.DIRECTORY_MOVIES,
-                    "VideoStudio/video_${System.currentTimeMillis()}.mp4"
+                    "VideoStudio/${System.currentTimeMillis()}_$fileName"
                 )
             if (page.isNotBlank()) request.addRequestHeader("Referer", page)
             CookieManager.getInstance().getCookie(media)?.let {

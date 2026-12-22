@@ -156,7 +156,7 @@ class BiliAudioActivity : Activity() {
                 }
                 val duration = pageData?.optInt("duration", 0) ?: data.optInt("duration", 0)
                 val partTitle = pageData?.optString("part")?.takeIf { it.isNotBlank() }
-                val info = "标题：$title\\n分 P：${partTitle ?: requestedPage}\\n作者：$owner\\n时长：${duration / 60}分${duration % 60}秒\\n编号：${bvid ?: "av$aid"}"
+                val info = "标题：$title\n分 P：${partTitle ?: requestedPage}\n作者：$owner\n时长：${duration / 60}分${duration % 60}秒\n编号：${bvid ?: "av$aid"}"
                 runOnUiThread {
                     resolvedVideoUrl = finalUrl
                     videoInfo.text = info

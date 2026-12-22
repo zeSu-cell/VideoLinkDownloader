@@ -364,9 +364,13 @@ class MainActivity : Activity() {
                         .setNegativeButton("取消", null)
                         .setPositiveButton("确认下载") { _, _ ->
                             try {
-                                val fileName = "VideoStudio/" + URLUtil.guessFileName(
+                                val suggestedName = URLUtil.guessFileName(
                                     resolved.url, null, resolved.mimeType
                                 ).substringAfterLast('/').replace(Regex("[^A-Za-z0-9._-]"), "_")
+                                    .ifBlank { "video_${System.currentTimeMillis()}.mp4" }
+                                // A timestamp prevents DownloadManager from rejecting a second
+                                // download with the same platform-generated filename.
+                                val fileName = "VideoStudio/${System.currentTimeMillis()}_$suggestedName"
                                 val request = DownloadManager.Request(Uri.parse(resolved.url))
                                     .setTitle(displayTitle)
                                     .setDescription("视频工作站 · 已验证视频资源")

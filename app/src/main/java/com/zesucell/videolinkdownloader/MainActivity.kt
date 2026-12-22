@@ -48,7 +48,7 @@ class MainActivity : Activity() {
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
     private fun rounded(color: Int, radius: Int = 20): GradientDrawable =
-        GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.argb(190,255,255,255),Color.argb(142,246,249,255))).apply { cornerRadius=dp(radius).toFloat(); setStroke(dp(1),Color.argb(175,255,255,255)) }
+        GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.argb(145,255,255,255),Color.argb(92,246,249,255))).apply { cornerRadius=dp(radius).toFloat(); setStroke(dp(1),Color.argb(175,255,255,255)) }
 
     private fun text(value: String, size: Float, color: Int = white, bold: Boolean = false): TextView =
         TextView(this).apply {
@@ -130,6 +130,7 @@ class MainActivity : Activity() {
                 orientation = LinearLayout.VERTICAL
                 background = rounded(panel, 18)
                 setPadding(dp(16), dp(14), dp(16), dp(14))
+                elevation = dp(7).toFloat()
                 isClickable = true
                 isFocusable = true
                 setOnClickListener { item.action() }
@@ -310,7 +311,7 @@ class MainActivity : Activity() {
             // Translucent layered glass: let the page show through instead of using an opaque navy fill.
             background = GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(Color.argb(208, 255, 255, 255), Color.argb(166, 246, 249, 255), Color.argb(190, 255, 255, 255))
+                intArrayOf(Color.argb(174, 255, 255, 255), Color.argb(126, 246, 249, 255), Color.argb(150, 255, 255, 255))
             ).apply {
                 cornerRadius = dp(24).toFloat()
                 setStroke(dp(1), Color.argb(220, 255, 255, 255))

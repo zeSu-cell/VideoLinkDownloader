@@ -92,11 +92,14 @@ class PixelateRegionEffect(
         }
 
         override fun release() {
-            super.release()
             try {
-                program.delete()
-            } catch (error: GlUtil.GlException) {
-                throw VideoFrameProcessingException(error)
+                super.release()
+            } finally {
+                try {
+                    program.delete()
+                } catch (error: GlUtil.GlException) {
+                    throw VideoFrameProcessingException(error)
+                }
             }
         }
     }

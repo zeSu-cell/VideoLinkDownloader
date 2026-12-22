@@ -5,6 +5,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import android.net.Uri
+import android.net.Uri
 import android.os.Bundle
 import android.view.Gravity
 import android.view.MotionEvent
@@ -114,7 +115,7 @@ class WatermarkEditorActivity : Activity() {
         root.addView(effects)
 
         root.addView(TextView(this).apply {
-            text = "遮罩强度："
+            text = "遮挡不透明度："
             setTextColor(Color.WHITE)
             textSize = 13f
             setPadding(0, 8, 0, 0)
@@ -125,7 +126,7 @@ class WatermarkEditorActivity : Activity() {
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) {
                     strength = value
-                    info.text = "效果：$effect · 强度：$strength"
+                    info.text = "遮挡不透明度：$strength%"
                 }
                 override fun onStartTrackingTouch(bar: SeekBar?) {}
                 override fun onStopTrackingTouch(bar: SeekBar?) {}
@@ -184,6 +185,8 @@ class WatermarkEditorActivity : Activity() {
             selected = regions.lastIndex
             invalidate()
         }
+
+        fun snapshot(): List<RectF> = regions.map { RectF(it) }
 
         fun removeSelected(): Boolean {
             if (selected !in regions.indices) return false

@@ -9,6 +9,7 @@
         android:label="全能视频助手"
         android:supportsRtl="true"
         android:theme="@style/AppTheme">
+        <activity android:name=".BrowserExtractActivity" android:exported="false" />
         <activity android:name=".WatermarkEditorActivity" android:exported="false" />
         <activity android:name=".BiliAudioActivity" android:exported="false" />
         <activity

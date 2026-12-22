@@ -70,30 +70,34 @@ class MainActivity : Activity() {
         }
         scroll.addView(root)
 
-        root.addView(text("全能视频助手", 30f, white, true).apply { setPadding(0, dp(8), 0, dp(4)) }, params())
-        root.addView(text("下载 · 音频 · AI 视频处理", 14f, muted), params())
-        root.addView(space(22), params(height = dp(22)))
+        root.addView(text("把视频，轻松保存下来", 27f, white, true).apply { setPadding(0, dp(8), 0, dp(4)) }, params())
+        root.addView(text("下载 · 去水印 · 画质增强", 14f, muted), params())
+        root.addView(space(18), params(height = dp(18)))
 
         val inputPanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = rounded(panel, 22)
             setPadding(dp(16), dp(16), dp(16), dp(16))
         }
-        inputPanel.addView(text("粘贴视频链接或分享文案", 17f, white, true), params())
+        inputPanel.addView(text("粘贴视频链接", 18f, white, true), params())
         inputPanel.addView(text("支持整段分享文案和短链接；先识别作品，再验证真实视频流。", 12f, muted).apply {
             setPadding(0, dp(5), 0, dp(12))
         }, params())
         linkInput = EditText(this).apply {
             hint = "粘贴抖音分享内容或视频链接"
             textSize = 13f
-            setSingleLine(true)
+            setSingleLine(false)
+            minLines = 2
+            maxLines = 4
+            gravity = Gravity.TOP or Gravity.START
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             setTextColor(white)
             setHintTextColor(muted)
             setPadding(dp(13), dp(13), dp(13), dp(13))
-            background = rounded(Color.rgb(255, 255, 255), 14)
+            background = GlassUi.field(this@MainActivity)
         }
         inputPanel.addView(linkInput, params())
-        inputPanel.addView(actionButton("粘贴剪贴板链接").apply {
+        inputPanel.addView(actionButton("从剪贴板粘贴").apply {
             setOnClickListener {
                 val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
                 val clip = clipboard.primaryClip
@@ -104,7 +108,7 @@ class MainActivity : Activity() {
                 }
             }
         }, params().apply { topMargin = dp(8) })
-        val download = actionButton("开始下载  ↓")
+        val download = actionButton("识别并下载视频  ↓")
         download.setOnClickListener { startDirectDownload() }
         inputPanel.addView(download, params().apply { topMargin = dp(12) })
         root.addView(inputPanel, params())
@@ -116,7 +120,7 @@ class MainActivity : Activity() {
         val cards = listOf(
             Feature("⬇", "视频下载", "下载可直接访问的视频文件") { startDirectDownload() },
             Feature("✧", "AI 去水印", "本地优先 · 自动识别与手动选区") { openVideoPicker() },
-            Feature("✦", "AI 超分引擎", "首次下载本地模型包，安装后可运行真实 AI 超分") { installAiEngine() },
+            Feature("✦", "画质增强", "本地视频增强与 AI 超分引擎") { installAiEngine() },
             Feature("♫", "B站音频提取", "识别公开视频 · 提取可用音轨") {
                 startActivity(Intent(this, BiliAudioActivity::class.java))
             },

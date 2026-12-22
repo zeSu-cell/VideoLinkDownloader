@@ -38,6 +38,14 @@ object AutomaticWatermarkRemover {
             override fun onCompleted(candidates: List<LocalTextScanner.Candidate>) {
                 // Prefer repeated overlays. Exclude the lower-center subtitle band
                 // to reduce accidental removal of ordinary dialogue captions.
+                fun padded(bounds: RectF): RectF = RectF(bounds).apply {
+                    val padX = (width() * 0.12f).coerceAtLeast(0.004f)
+                    val padY = (height() * 0.18f).coerceAtLeast(0.004f)
+                    left = (left - padX).coerceAtLeast(0f)
+                    top = (top - padY).coerceAtLeast(0f)
+                    right = (right + padX).coerceAtMost(1f)
+                    bottom = (bottom + padY).coerceAtMost(1f)
+                }
                 val targets = candidates
                     .filter { candidate ->
                         val b = candidate.bounds
@@ -49,14 +57,12 @@ object AutomaticWatermarkRemover {
                     }
                     .take(8)
                     .map { candidate ->
-                        RectF(candidate.bounds).apply {
-                            val padX = (width() * 0.12f).coerceAtLeast(0.004f)
-                            val padY = (height() * 0.18f).coerceAtLeast(0.004f)
-                            left = (left - padX).coerceAtLeast(0f)
-                            top = (top - padY).coerceAtLeast(0f)
-                            right = (right + padX).coerceAtMost(1f)
-                            bottom = (bottom + padY).coerceAtMost(1f)
-                        }
+                        candidate.copy(
+                            bounds = padded(candidate.bounds),
+                            observations = candidate.observations.map { observation ->
+                                LocalTextScanner.Observation(observation.timeMs, padded(observation.bounds))
+                            }
+                        )
                     }
 
                 if (targets.isEmpty()) {
@@ -68,7 +74,7 @@ object AutomaticWatermarkRemover {
                 WatermarkExporter.export(
                     context = context,
                     source = source,
-                    regions = targets,
+                    regions = targets.map { RectF(it.bounds) },
                     mode = 1,
                     blockSizePx = blockSizePx.coerceIn(4f, 48f),
                     enhanceLevel = enhanceLevel.coerceIn(0, 2),
@@ -85,7 +91,8 @@ object AutomaticWatermarkRemover {
                         override fun onError(message: String) {
                             callback.onError(message)
                         }
-                    }
+                    },
+                    dynamicTracks = targets
                 )
             }
 

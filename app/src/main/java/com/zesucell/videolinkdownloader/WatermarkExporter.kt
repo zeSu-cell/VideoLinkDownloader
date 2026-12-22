@@ -56,7 +56,8 @@ object WatermarkExporter {
         blockSizePx: Float,
         enhanceLevel: Int,
         outputHeight: Int,
-        callback: Callback
+        callback: Callback,
+        dynamicTracks: List<LocalTextScanner.Candidate> = emptyList()
     ) {
         if (regions.isEmpty()) {
             callback.onError("请先添加至少一个遮挡区域。")
@@ -78,9 +79,17 @@ object WatermarkExporter {
         val tempOutput = File(tempDir, "retouch_${System.currentTimeMillis()}.mp4")
         try {
             val immutableRegions = regions.take(12).map { RectF(it) }
+            val immutableTracks = dynamicTracks.take(12).map { track ->
+                track.copy(
+                    bounds = RectF(track.bounds),
+                    observations = track.observations.map { observation ->
+                        LocalTextScanner.Observation(observation.timeMs, RectF(observation.bounds))
+                    }
+                )
+            }
             val editedItem = EditedMediaItem.Builder(MediaItem.fromUri(source))
                 .setEffects(Effects(emptyList(), buildList {
-                    add(PixelateRegionEffect(immutableRegions, mode, blockSizePx, enhanceLevel))
+                    add(PixelateRegionEffect(immutableRegions, mode, blockSizePx, enhanceLevel, immutableTracks))
                     if (outputHeight > 0) add(Presentation.createForHeight(outputHeight))
                 }))
                 .build()

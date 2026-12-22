@@ -50,7 +50,7 @@ class WatermarkEditorActivity : Activity() {
             setTypeface(typeface, android.graphics.Typeface.BOLD)
         })
         root.addView(TextView(this).apply {
-            text = "本地文字候选扫描 · 手动遮挡区域"
+            text = "本地文字候选扫描 · 区域马赛克 / 模糊 · 导出后查看效果"
             textSize = 13f
             setTextColor(Color.LTGRAY)
             setPadding(0, 6, 0, 12)
@@ -153,7 +153,7 @@ class WatermarkEditorActivity : Activity() {
         root.addView(effectButton, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 44).apply { topMargin = 6 })
 
         strengthLabel = TextView(this).apply {
-            text = "处理强度 / 像素块：${blockSizePx.toInt()} px"
+            text = "处理强度（模糊半径 / 像素块）：${blockSizePx.toInt()} px"
             setTextColor(Color.WHITE)
             textSize = 13f
             setPadding(0, 8, 0, 0)

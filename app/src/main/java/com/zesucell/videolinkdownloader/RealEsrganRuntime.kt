@@ -288,7 +288,9 @@ object RealEsrganRuntime {
         }
         thread(name = "realesrgan-frame") {
             try {
-                require(input.isFile) { "找不到待处理图片帧" }
+                require(input.isFile && input.length() > 0L) { "找不到有效的待处理图片帧" }
+                require(input.canonicalFile != output.canonicalFile) { "输入图片和输出路径不能相同" }
+                verifyInputImage(input)
                 val runtime = findRuntime(context) ?: throw IllegalStateException("请先下载并安装 AI 模型")
                 output.parentFile?.let { if (!it.exists() && !it.mkdirs()) {
                     throw IllegalStateException("无法创建输出目录")
@@ -323,6 +325,18 @@ object RealEsrganRuntime {
                 activeProcess = null
                 upscaleBusy.set(false)
             }
+        }
+    }
+
+    private fun verifyInputImage(file: File) {
+        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.absolutePath, options)
+        if (options.outWidth <= 0 || options.outHeight <= 0) {
+            throw IllegalArgumentException("待处理文件不是有效图片，无法执行 AI 超分")
+        }
+        val pixels = options.outWidth.toLong() * options.outHeight.toLong()
+        if (pixels > 40_000_000L) {
+            throw IllegalArgumentException("输入画面超过 4000 万像素，暂不支持直接超分，请先降低分辨率")
         }
     }
 

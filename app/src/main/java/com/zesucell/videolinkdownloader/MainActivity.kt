@@ -29,6 +29,7 @@ import android.webkit.CookieManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ImageView
 import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
@@ -280,6 +281,13 @@ class MainActivity : Activity() {
                     gravity = Gravity.CENTER_VERTICAL
                     setPadding(0, if (shown == 0) 0 else dp(11), 0, if (shown == 0) dp(8) else 0)
                 }
+                val thumbnail = ImageView(this).apply {
+                    setImageResource(R.drawable.home_scenic)
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                    background = GradientDrawable().apply { cornerRadius = dp(9).toFloat() }
+                    clipToOutline = true
+                }
+                line.addView(thumbnail, LinearLayout.LayoutParams(dp(76), dp(52)).apply { marginEnd = dp(11) })
                 val details = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
                 details.addView(text(title, 13f, white, true).apply { maxLines = 1 }, params())
                 val sizeText = if (total > 0L) "${(done.toDouble() / total.toDouble() * 100).toInt().coerceIn(0, 100)}% · ${done / 1024 / 1024} / ${total / 1024 / 1024} MB" else label

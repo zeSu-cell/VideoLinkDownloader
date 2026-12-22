@@ -297,15 +297,16 @@ class MainActivity : Activity() {
         val glass = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(dp(10), dp(9), dp(10), dp(9))
+            setPadding(dp(8), dp(7), dp(8), dp(7))
+            // Translucent layered glass: let the page show through instead of using an opaque navy fill.
             background = GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(Color.argb(226, 40, 48, 83), Color.argb(242, 13, 19, 43))
+                intArrayOf(Color.argb(112, 173, 190, 232), Color.argb(72, 66, 80, 128), Color.argb(92, 16, 23, 49))
             ).apply {
-                cornerRadius = dp(22).toFloat()
-                setStroke(dp(1), Color.argb(105, 190, 198, 255))
+                cornerRadius = dp(24).toFloat()
+                setStroke(dp(1), Color.argb(145, 225, 235, 255))
             }
-            elevation = dp(12).toFloat()
+            elevation = dp(16).toFloat()
         }
         val entries = listOf("⌂" to ("首页" to "home"), "⇩" to ("任务" to "tasks"), "▣" to ("文件" to "files"))
         entries.forEach { (symbol, pair) ->
@@ -314,14 +315,17 @@ class MainActivity : Activity() {
             val item = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
-                setPadding(0, dp(5), 0, dp(5))
+                setPadding(dp(2), dp(5), dp(2), dp(5))
                 background = if (selected) GradientDrawable(
                     GradientDrawable.Orientation.LEFT_RIGHT,
-                    intArrayOf(Color.argb(185, 76, 91, 194), Color.argb(185, 133, 73, 190))
+                    intArrayOf(Color.argb(166, 91, 105, 218), Color.argb(150, 155, 91, 205))
                 ).apply {
-                    cornerRadius = dp(15).toFloat()
-                    setStroke(dp(1), Color.argb(120, 210, 218, 255))
-                } else rounded(Color.TRANSPARENT, 15)
+                    cornerRadius = dp(17).toFloat()
+                    setStroke(dp(1), Color.argb(175, 226, 231, 255))
+                } else GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    intArrayOf(Color.argb(24, 255, 255, 255), Color.argb(8, 255, 255, 255))
+                ).apply { cornerRadius = dp(17).toFloat() }
                 isClickable = true
                 isFocusable = true
                 setOnClickListener {
@@ -332,9 +336,16 @@ class MainActivity : Activity() {
                     }
                 }
             }
-            item.addView(text(symbol, 19f, if (selected) Color.WHITE else Color.rgb(173, 184, 220), true), params())
-            item.addView(text(label, 11f, if (selected) Color.WHITE else muted, selected), params())
-            glass.addView(item, LinearLayout.LayoutParams(0, dp(52), 1f).apply {
+            item.addView(text(symbol, 25f, if (selected) Color.WHITE else Color.rgb(229, 234, 255), true).apply {
+                gravity = Gravity.CENTER
+                textAlignment = View.TEXT_ALIGNMENT_CENTER
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(29)))
+            item.addView(text(label, 14f, if (selected) Color.WHITE else Color.rgb(226, 231, 248), selected).apply {
+                gravity = Gravity.CENTER
+                textAlignment = View.TEXT_ALIGNMENT_CENTER
+                setTypeface(typeface, Typeface.BOLD)
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(21)))
+            glass.addView(item, LinearLayout.LayoutParams(0, dp(58), 1f).apply {
                 marginStart = dp(4)
                 marginEnd = dp(4)
             })

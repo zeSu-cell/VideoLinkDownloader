@@ -76,7 +76,7 @@ class MainActivity : Activity() {
         val inputPanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = GlassUi.surface(this@MainActivity, 24)
-            setPadding(dp(16), dp(16), dp(16), dp(16))
+            setPadding(dp(18), dp(18), dp(18), dp(16))
             elevation = dp(8).toFloat()
         }
         val intro = LinearLayout(this).apply {
@@ -112,7 +112,8 @@ class MainActivity : Activity() {
             setPadding(dp(13), dp(13), dp(13), dp(13))
             background = GlassUi.field(this@MainActivity)
         }
-        inputPanel.addView(linkInput, params())
+        inputPanel.addView(linkInput, params().apply { topMargin = dp(16) })
+        linkInput.minHeight = dp(54)
         inputPanel.addView(actionButton("↓  粘贴后解析").apply {
             background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
                 intArrayOf(Color.rgb(94, 169, 250), Color.rgb(48, 126, 238))).apply {
@@ -131,9 +132,9 @@ class MainActivity : Activity() {
         }, params().apply { topMargin = dp(14) })
         inputPanel.addView(actionButton("▣  打开下载  ↓").apply {
             setOnClickListener { showTasks() }
-        }, params().apply { topMargin = dp(10) })
+        }, params().apply { topMargin = dp(12) })
         root.addView(inputPanel, params())
-        root.addView(space(22), params(height = dp(22)))
+        root.addView(space(24), params(height = dp(24)))
         val featureHeading = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL

@@ -123,12 +123,24 @@ class BrowserExtractActivity : Activity() {
 
     private inner class MediaBridge {
         @JavascriptInterface
+        fun onHlsCandidates(json: String) {
+            try {
+                val count = JSONArray(json).length()
+                if (count > 0) runOnUiThread {
+                    if (selectedMediaUrl == null) {
+                        status.text = "检测到 HLS 分段视频流。当前版本暂不支持直接合并此类流，请尝试其他清晰度或平台播放源。"
+                    }
+                }
+            } catch (_: Exception) { }
+        }
+
+        @JavascriptInterface
         fun onCandidates(json: String) {
             try {
                 val array = JSONArray(json)
                 val found = (0 until array.length()).mapNotNull { array.optString(it) }
                     .filter { it.startsWith("https://") || it.startsWith("http://") }
-                    .filterNot { it.contains(".m3u8", true) || it.startsWith("blob:") }
+                    .filterNot { it.contains(".m3u8", true) || it.startsWith("blob:") || it.startsWith("data:") }
                     .sortedByDescending {
                         if (it.contains(".mp4", true) || it.contains("mime_type=video", true) ||
                             it.contains("tos-cn-ve", true) || it.contains("playwm", true)) 1 else 0

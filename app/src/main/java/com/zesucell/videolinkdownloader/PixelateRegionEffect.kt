@@ -17,7 +17,7 @@ import java.io.IOException
  * Applies pixelation (mode 0) or a small Gaussian-like blur (mode 1) only inside
  * normalized top-left-origin regions. This effect runs locally in Media3's GL pipeline.
  */
-@UnstableApi
+@OptIn(UnstableApi::class)
 class PixelateRegionEffect(
     regions: List<RectF>,
     private val mode: Int,

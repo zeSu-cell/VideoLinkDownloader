@@ -185,14 +185,15 @@ class MainActivity : Activity() {
             setPadding(dp(14), dp(13), dp(14), dp(13))
             elevation = dp(3).toFloat()
         }
-        note.addView(text("▰", 20f, Color.rgb(42, 132, 238), true),
-            LinearLayout.LayoutParams(dp(34), ViewGroup.LayoutParams.WRAP_CONTENT))
+        note.addView(ReferenceIconView("folder", Color.rgb(42, 132, 238)), LinearLayout.LayoutParams(dp(34), dp(30)))
         note.addView(text("支持常见视频格式，下载后保存到本地", 12f, muted), params())
         root.addView(note, params().apply { topMargin = dp(3) })
 
-        root.addView(text("下载任务", 19f, white, true).apply {
-            setPadding(dp(2), dp(20), 0, dp(9))
-        }, params())
+        val taskHeading = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(18), 0, dp(8)) }
+        taskHeading.addView(View(this).apply { background = GradientDrawable().apply { setColor(Color.rgb(34, 133, 244)); cornerRadius = dp(3).toFloat() } }, LinearLayout.LayoutParams(dp(4), dp(19)).apply { marginEnd = dp(8) })
+        taskHeading.addView(text("下载任务", 18f, white, true), LinearLayout.LayoutParams(0, -2, 1f))
+        taskHeading.addView(text("查看全部  ›", 12f, muted, true).apply { setOnClickListener { showTasks() } }, params())
+        root.addView(taskHeading, params())
         addHomeTaskPreview(root)
         statusText = text("准备就绪 · 本地处理优先", 11f, muted)
         statusText.setPadding(dp(2), dp(10), dp(2), dp(8))
@@ -216,6 +217,9 @@ class MainActivity : Activity() {
                 "image" -> { canvas.drawPath(Path().apply{moveTo(cx-s*.48f,cy+s*.34f);lineTo(cx-s*.12f,cy-s*.12f);lineTo(cx+s*.10f,cy+s*.12f);lineTo(cx+s*.28f,cy-s*.20f);lineTo(cx+s*.49f,cy+s*.34f);close()},p);canvas.drawCircle(cx+s*.28f,cy-s*.34f,s*.09f,p) }
                 "download" -> { p.style=Paint.Style.STROKE;p.strokeWidth=3*d;p.strokeCap=Paint.Cap.ROUND;canvas.drawPath(Path().apply{moveTo(cx,cy-s*.48f);lineTo(cx,cy+s*.18f);moveTo(cx-s*.24f,cy-s*.02f);lineTo(cx,cy+s*.22f);lineTo(cx+s*.24f,cy-s*.02f);moveTo(cx-s*.38f,cy+s*.38f);lineTo(cx+s*.38f,cy+s*.38f)},p) }
                 "settings" -> { p.strokeWidth=4*d;p.strokeCap=Paint.Cap.ROUND;for(i in 0..7){val a=i*Math.PI/4;canvas.drawLine(cx+Math.cos(a).toFloat()*s*.25f,cy+Math.sin(a).toFloat()*s*.25f,cx+Math.cos(a).toFloat()*s*.48f,cy+Math.sin(a).toFloat()*s*.48f,p)};canvas.drawCircle(cx,cy,s*.25f,p);p.color=tint;canvas.drawCircle(cx,cy,s*.10f,p) }
+                "folder" -> { p.style=Paint.Style.STROKE;p.strokeWidth=2.5f*d;val q=Path().apply{moveTo(cx-s*.45f,cy-s*.27f);lineTo(cx-s*.12f,cy-s*.27f);lineTo(cx+s*.02f,cy-s*.12f);lineTo(cx+s*.43f,cy-s*.12f);lineTo(cx+s*.43f,cy+s*.34f);lineTo(cx-s*.45f,cy+s*.34f);close()};canvas.drawPath(q,p) }
+                "home" -> { p.style=Paint.Style.STROKE;p.strokeWidth=2.8f*d;p.strokeJoin=Paint.Join.ROUND;canvas.drawPath(Path().apply{moveTo(cx-s*.43f,cy-s*.02f);lineTo(cx,cy-s*.42f);lineTo(cx+s*.43f,cy-s*.02f);lineTo(cx+s*.34f,cy-s*.02f);lineTo(cx+s*.34f,cy+s*.40f);lineTo(cx-s*.34f,cy+s*.40f);lineTo(cx-s*.34f,cy-s*.02f)},p) }
+                "tasks" -> { p.style=Paint.Style.STROKE;p.strokeWidth=2.5f*d;val q=Path().apply{addRoundRect(cx-s*.35f,cy-s*.43f,cx+s*.35f,cy+s*.43f,s*.07f,s*.07f,Path.Direction.CW);moveTo(cx-s*.17f,cy-s*.17f);lineTo(cx+s*.18f,cy-s*.17f);moveTo(cx-s*.17f,cy);lineTo(cx+s*.18f,cy);moveTo(cx-s*.17f,cy+s*.17f);lineTo(cx+s*.10f,cy+s*.17f)};canvas.drawPath(q,p) }
                 "link" -> { p.style=Paint.Style.STROKE;p.strokeWidth=2.7f*d;p.strokeCap=Paint.Cap.ROUND;canvas.drawPath(Path().apply{moveTo(cx-s*.05f,cy-s*.18f);lineTo(cx+s*.15f,cy-s*.38f);quadTo(cx+s*.48f,cy-s*.55f,cx+s*.49f,cy-s*.25f);quadTo(cx+s*.48f,cy-s*.12f,cx+s*.31f,cy+s*.04f);moveTo(cx+s*.05f,cy+s*.18f);lineTo(cx-s*.15f,cy+s*.38f);quadTo(cx-s*.48f,cy+s*.55f,cx-s*.49f,cy+s*.25f);quadTo(cx-s*.48f,cy+s*.12f,cx-s*.31f,cy-s*.04f)},p) }
             }
             p.style=Paint.Style.FILL
@@ -549,7 +553,7 @@ class MainActivity : Activity() {
             }
             elevation = dp(16).toFloat()
         }
-        val entries = listOf("⌂" to ("首页" to "home"), "⇩" to ("任务" to "tasks"), "▣" to ("文件" to "files"))
+        val entries = listOf("home" to ("首页" to "home"), "tasks" to ("任务" to "tasks"), "folder" to ("文件" to "files"))
         entries.forEach { (symbol, pair) ->
             val (label, key) = pair
             val selected = active == key
@@ -577,10 +581,7 @@ class MainActivity : Activity() {
                     }
                 }
             }
-            item.addView(text(symbol, 25f, if (selected) Color.rgb(48, 100, 164) else Color.rgb(73, 88, 116), true).apply {
-                gravity = Gravity.CENTER
-                textAlignment = View.TEXT_ALIGNMENT_CENTER
-            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(29)))
+            item.addView(ReferenceIconView(symbol, if (selected) Color.rgb(35, 125, 235) else Color.rgb(105, 120, 145)), LinearLayout.LayoutParams(dp(27), dp(29)))
             item.addView(text(label, 14f, if (selected) Color.rgb(39, 65, 99) else Color.rgb(73, 88, 116), selected).apply {
                 gravity = Gravity.CENTER
                 textAlignment = View.TEXT_ALIGNMENT_CENTER

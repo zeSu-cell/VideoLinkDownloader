@@ -146,8 +146,14 @@ class BiliAudioActivity : Activity() {
                 val data = json.getJSONObject("data")
                 val title = data.optString("title", "未命名视频")
                 val owner = data.optJSONObject("owner")?.optString("name", "未知作者") ?: "未知作者"
-                val duration = data.optInt("duration", 0)
-                val info = "标题：$title\n作者：$owner\n时长：${duration / 60}分${duration % 60}秒\n编号：${bvid ?: "av$aid"}"
+                val requestedPage = finalUri.getQueryParameter("p")?.toIntOrNull()?.coerceAtLeast(1) ?: 1
+                val pages = data.optJSONArray("pages")
+                val pageData = pages?.let { list ->
+                    (0 until list.length()).map { list.optJSONObject(it) }.firstOrNull { it?.optInt("page", -1) == requestedPage }
+                }
+                val duration = pageData?.optInt("duration", 0) ?: data.optInt("duration", 0)
+                val partTitle = pageData?.optString("part")?.takeIf { it.isNotBlank() }
+                val info = "标题：$title\\n分 P：${partTitle ?: requestedPage}\\n作者：$owner\\n时长：${duration / 60}分${duration % 60}秒\\n编号：${bvid ?: "av$aid"}"
                 runOnUiThread {
                     resolvedVideoUrl = finalUrl
                     videoInfo.text = info
@@ -183,7 +189,12 @@ class BiliAudioActivity : Activity() {
                 val viewJson = JSONObject(httpGet(viewApi))
                 if (viewJson.optInt("code", -1) != 0) throw IllegalStateException(viewJson.optString("message", "公开视频信息不可用"))
                 val data = viewJson.getJSONObject("data")
-                val cid = data.optLong("cid")
+                val requestedPage = finalUri.getQueryParameter("p")?.toIntOrNull()?.coerceAtLeast(1) ?: 1
+                val pages = data.optJSONArray("pages")
+                val selectedPage = pages?.let { list ->
+                    (0 until list.length()).map { list.optJSONObject(it) }.firstOrNull { it?.optInt("page", -1) == requestedPage }
+                }
+                val cid = selectedPage?.optLong("cid") ?: data.optLong("cid")
                 if (cid <= 0) throw IllegalStateException("未能取得视频分 P 信息")
                 val playApi = "https://api.bilibili.com/x/player/playurl?cid=$cid&qn=80&fnval=16&fourk=0" + if (bvid != null) "&bvid=$bvid" else "&avid=$aid"
                 val playJson = JSONObject(httpGet(playApi))

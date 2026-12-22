@@ -52,7 +52,7 @@ object LocalTextScanner {
                 val durationMs = retriever.extractMetadata(
                     MediaMetadataRetriever.METADATA_KEY_DURATION
                 )?.toLongOrNull()?.coerceAtLeast(1L) ?: 1L
-                val total = min(12, max(1, ceil(durationMs / 5000.0).toInt()))
+                val total = min(24, max(1, ceil(durationMs / 4000.0).toInt()))
                 val candidates = mutableListOf<MutableCandidate>()
 
                 for (sample in 0 until total) {

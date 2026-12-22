@@ -342,8 +342,15 @@ class WatermarkEditorActivity : Activity() {
             VideoEnhanceExporter.export(this, uri, enhanceLevel, outputHeight, object : VideoEnhanceExporter.Callback {
                 override fun onProgress(percent: Int) {
                     if (!isFinishing && progress.isShowing) {
-                        progress.progress = percent
-                        progress.setMessage("本地 GPU 正在处理整段视频：$percent%")
+                        if (percent < 0) {
+                            progress.isIndeterminate = true
+                            progress.setCancelable(false)
+                            progress.setMessage("视频编码完成，正在保存到相册…")
+                        } else {
+                            progress.isIndeterminate = false
+                            progress.progress = percent
+                            progress.setMessage("本地 GPU 正在处理整段视频：$percent%")
+                        }
                     }
                 }
                 override fun onCompleted(output: Uri) {
@@ -424,8 +431,15 @@ class WatermarkEditorActivity : Activity() {
                 object : WatermarkExporter.Callback {
                     override fun onProgress(percent: Int) {
                         if (!isFinishing && exportProgress.isShowing) {
-                            exportProgress.progress = percent
-                            exportProgress.setMessage("正在处理整段视频：$percent%")
+                            if (percent < 0) {
+                                exportProgress.isIndeterminate = true
+                                exportProgress.setCancelable(false)
+                                exportProgress.setMessage("视频编码完成，正在保存到相册…")
+                            } else {
+                                exportProgress.isIndeterminate = false
+                                exportProgress.progress = percent
+                                exportProgress.setMessage("正在处理整段视频：$percent%")
+                            }
                         }
                     }
 

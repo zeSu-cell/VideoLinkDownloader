@@ -201,7 +201,15 @@ object RealEsrganRuntime {
                 val modelRelativePath = model.relativeTo(staging).path
                 val finalRoot = File(root, "runtime")
                 val backupRoot = File(root, "runtime.previous")
-                backupRoot.deleteRecursively()
+                if (backupRoot.exists()) {
+                    if (!finalRoot.exists()) {
+                        if (!backupRoot.renameTo(finalRoot)) {
+                            throw IllegalStateException("发现旧模型备份但无法恢复，已停止安装以保护数据。")
+                        }
+                    } else {
+                        backupRoot.deleteRecursively()
+                    }
+                }
 
                 // Keep the previous working engine until the new bundle is fully
                 // installed and validated. The swap is deliberately not cancellable:

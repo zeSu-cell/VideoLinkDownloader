@@ -12,7 +12,7 @@ import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
-import java.util.concurrent.Executors
+import java.util.concurrent.Executors\nimport java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
@@ -52,7 +52,7 @@ object LocalTextScanner {
                 val total = min(12, max(1, ceil(durationMs / 5000.0).toInt()))
                 val candidates = mutableListOf<MutableCandidate>()
 
-                for (sample in 0 until total) {
+                for (sample in 0 until total) {\n                    if (cancelled.get()) break
                     val timeMs = if (total == 1) 0L else
                         (durationMs * sample / total).coerceAtMost(durationMs - 1)
                     var frame = retriever.getFrameAtTime(
@@ -134,17 +134,17 @@ object LocalTextScanner {
                             match.bounds.union(bounds)
                         }
                     }
-                    main.post { callback.onProgress(sample + 1, total) }
+                    if (!cancelled.get()) main.post { callback.onProgress(sample + 1, total) }
                 }
 
-                val filtered = candidates
+                if (cancelled.get()) return@execute\n                val filtered = candidates
                     .filter { it.hits >= if (total >= 4) 2 else 1 }
                     .sortedByDescending { it.hits }
                     .take(12)
                     .map { Candidate(RectF(it.bounds), it.hits, it.sampleText) }
-                main.post { callback.onCompleted(filtered) }
+                if (!cancelled.get()) main.post { callback.onCompleted(filtered) }
             } catch (error: Exception) {
-                main.post { callback.onError(error.message ?: "本地文字扫描失败。") }
+                if (!cancelled.get()) main.post { callback.onError(error.message ?: "本地文字扫描失败。") }
             } finally {
                 try { retriever.release() } catch (_: Exception) { }
                 try { chinese.close() } catch (_: Exception) { }

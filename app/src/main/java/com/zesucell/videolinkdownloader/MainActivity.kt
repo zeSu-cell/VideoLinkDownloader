@@ -161,7 +161,8 @@ class MainActivity : Activity() {
         if (uri == null || uri.scheme !in listOf("http", "https") || uri.host.isNullOrBlank()) {
             linkInput.error = "请输入有效的 http/https 视频直链"
             return
-        }        if (android.os.Build.VERSION.SDK_INT <= 28 &&
+        }
+        if (android.os.Build.VERSION.SDK_INT <= 28 &&
             checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
         ) {
             pendingDownloadUrl = raw

@@ -140,11 +140,36 @@ class BrowserExtractActivity : Activity() {
                 });
               });
               performance.getEntriesByType('resource').forEach(function(e) {
-                if (e.name && /video|\.mp4|\.m3u8|mime_type=video|tos-cn-ve/i.test(e.name)) {
+                if (!e.name) return;
+                var videoHost = /douyinvod|bytecdn|byteimg|bytedance|snssdk/i.test(e.name);
+                var mediaPath = /video|\\.mp4|\\.m3u8|\\.mpd|mime_type=video|play_addr|tos-cn-ve/i.test(e.name);
+                if (videoHost || mediaPath || e.initiatorType === 'video') {
                   urls.push(e.name);
-                  if (/\.m3u8(?:[?#]|$)/i.test(e.name)) hls.push(e.name);
+                  if (/\\.m3u8(?:[?#]|$)/i.test(e.name)) hls.push(e.name);
                 }
               });
+              function inspectVideo(v) {
+                if (!v || v.__videoStudioObserved) return;
+                v.__videoStudioObserved = true;
+                ['loadstart','loadedmetadata','canplay','playing'].forEach(function(ev) {
+                  v.addEventListener(ev, function() {
+                    if (v.currentSrc) urls.push(v.currentSrc);
+                    if (v.src) urls.push(v.src);
+                    window.VideoCapture.onCandidates(JSON.stringify(Array.from(new Set(urls))));
+                  }, {passive:true});
+                });
+                if (v.currentSrc) urls.push(v.currentSrc);
+                if (v.src) urls.push(v.src);
+              }
+              document.querySelectorAll('video').forEach(inspectVideo);
+              if (!window.__videoStudioObserver && document.documentElement) {
+                window.__videoStudioObserver = new MutationObserver(function() {
+                  document.querySelectorAll('video').forEach(inspectVideo);
+                });
+                window.__videoStudioObserver.observe(document.documentElement, {
+                  childList:true, subtree:true, attributes:true, attributeFilter:['src']
+                });
+              }
               window.VideoCapture.onHlsCandidates(JSON.stringify(Array.from(new Set(hls))));
               window.VideoCapture.onCandidates(JSON.stringify(Array.from(new Set(urls))));
             })();

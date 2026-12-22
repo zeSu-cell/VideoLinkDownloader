@@ -19,6 +19,7 @@ uniform vec4 uRegion11;
 uniform int uRegionCount;
 uniform int uMode; // 0 = pixelate, 1 = blur
 uniform float uBlockSizePx;
+uniform int uEnhanceLevel; // 0 = off, 1 = balanced, 2 = strong
 varying vec2 vTexSamplingCoord;
 
 vec4 blurAt(vec2 uv) {
@@ -51,6 +52,24 @@ vec4 applyRegion(vec4 originalColor, vec4 r, vec2 uv) {
   return originalColor;
 }
 
+vec4 enhanceColor(vec2 uv, vec4 source) {
+  if (uEnhanceLevel == 0) return source;
+  vec2 px = 1.0 / uFrameSize;
+  vec3 north = texture2D(uTexSampler, clamp(uv + vec2(0.0, px.y), 0.0, 1.0)).rgb;
+  vec3 south = texture2D(uTexSampler, clamp(uv - vec2(0.0, px.y), 0.0, 1.0)).rgb;
+  vec3 east = texture2D(uTexSampler, clamp(uv + vec2(px.x, 0.0), 0.0, 1.0)).rgb;
+  vec3 west = texture2D(uTexSampler, clamp(uv - vec2(px.x, 0.0), 0.0, 1.0)).rgb;
+  vec3 neighborhood = (north + south + east + west) * 0.25;
+  float strength = uEnhanceLevel == 1 ? 0.34 : 0.58;
+  vec3 detail = source.rgb + (source.rgb - neighborhood) * strength;
+  float contrast = uEnhanceLevel == 1 ? 1.035 : 1.075;
+  detail = (detail - 0.5) * contrast + 0.5;
+  float luminance = dot(detail, vec3(0.299, 0.587, 0.114));
+  float saturation = uEnhanceLevel == 1 ? 1.035 : 1.07;
+  detail = mix(vec3(luminance), detail, saturation);
+  return vec4(clamp(detail, 0.0, 1.0), source.a);
+}
+
 void main() {
   vec2 uv = vTexSamplingCoord;
   vec4 color = texture2D(uTexSampler, uv);
@@ -66,5 +85,5 @@ void main() {
   if (uRegionCount > 9) color = applyRegion(color, uRegion9, uv);
   if (uRegionCount > 10) color = applyRegion(color, uRegion10, uv);
   if (uRegionCount > 11) color = applyRegion(color, uRegion11, uv);
-  gl_FragColor = color;
+  gl_FragColor = enhanceColor(uv, color);
 }

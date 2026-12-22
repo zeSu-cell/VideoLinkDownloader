@@ -38,6 +38,7 @@ object RealEsrganRuntime {
 
     private val upscaleCancelled = AtomicBoolean(false)
     private val installCancelled = AtomicBoolean(false)
+    private val installBusy = AtomicBoolean(false)
     @Volatile private var activeProcess: Process? = null
     @Volatile private var activeInstallConnection: HttpURLConnection? = null
 
@@ -63,6 +64,10 @@ object RealEsrganRuntime {
     }
 
     fun install(context: Context, callback: InstallCallback) {
+        if (!installBusy.compareAndSet(false, true)) {
+            callback.onError("AI 模型正在安装，请勿重复启动。")
+            return
+        }
         val app = context.applicationContext
         installCancelled.set(false)
         thread(name = "realesrgan-install") {
@@ -213,6 +218,7 @@ object RealEsrganRuntime {
             } finally {
                 activeInstallConnection?.disconnect()
                 activeInstallConnection = null
+                installBusy.set(false)
             }
         }
     }

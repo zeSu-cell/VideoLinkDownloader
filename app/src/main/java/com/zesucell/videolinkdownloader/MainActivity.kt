@@ -485,9 +485,15 @@ class MainActivity : Activity() {
                     if (bytes < 1024L) return "$bytes B"
                     val kb = bytes / 1024.0
                     if (kb < 1024.0) return String.format(java.util.Locale.getDefault(), "%.1f KB", kb)
-                    return String.format(java.util.Locale.getDefault(), "%.1f MB", kb / 1024.0)
+                    val mb = kb / 1024.0
+                    if (mb < 1024.0) return String.format(java.util.Locale.getDefault(), "%.1f MB", mb)
+                    return String.format(java.util.Locale.getDefault(), "%.2f GB", mb / 1024.0)
                 }
-                val progress = if (total > 0) " · " + (done * 100 / total).coerceIn(0, 100) + "%" else ""
+                // Convert before multiplying so very large downloads cannot overflow Long.
+                val progress = if (total > 0L) {
+                    val percent = ((done.toDouble() / total.toDouble()) * 100.0).toInt().coerceIn(0, 100)
+                    " · $percent%"
+                } else ""
                 val card = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
                     background = rounded(panel, 14)

@@ -210,8 +210,15 @@ class MainActivity : Activity() {
                 }
             } catch (e: Exception) {
                 runOnUiThread {
-                    statusText.text = "识别失败：${e.message}"
-                    Toast.makeText(this, "未能识别真实视频：${e.message}", Toast.LENGTH_LONG).show()
+                    statusText.text = "网页静态解析未找到视频流，可尝试动态识别。"
+                    AlertDialog.Builder(this)
+                        .setTitle("自动识别未成功")
+                        .setMessage("${e.message}\n\n可以在应用内打开作品页，让页面正常加载后再检测视频资源。若作品需要登录，请在页面内自行登录。")
+                        .setNegativeButton("稍后", null)
+                        .setPositiveButton("打开动态识别") { _, _ ->
+                            startActivity(Intent(this, BrowserExtractActivity::class.java).putExtra("share_text", raw))
+                        }
+                        .show()
                 }
             }
         }.start()

@@ -365,7 +365,7 @@ class MainActivity : Activity() {
             // Translucent layered glass: let the page show through instead of using an opaque navy fill.
             background = GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(Color.argb(174, 255, 255, 255), Color.argb(126, 246, 249, 255), Color.argb(150, 255, 255, 255))
+                intArrayOf(Color.argb(194, 255, 255, 255), Color.argb(148, 240, 247, 255), Color.argb(176, 255, 255, 255))
             ).apply {
                 cornerRadius = dp(24).toFloat()
                 setStroke(dp(1), Color.argb(220, 255, 255, 255))
@@ -382,7 +382,7 @@ class MainActivity : Activity() {
                 setPadding(dp(2), dp(5), dp(2), dp(5))
                 background = if (selected) GradientDrawable(
                     GradientDrawable.Orientation.LEFT_RIGHT,
-                    intArrayOf(Color.argb(220, 157, 177, 229), Color.argb(205, 192, 205, 238))
+                    intArrayOf(Color.argb(220, 220, 235, 253), Color.argb(205, 193, 218, 247))
                 ).apply {
                     cornerRadius = dp(17).toFloat()
                     setStroke(dp(1), Color.argb(230, 255, 255, 255))
@@ -400,11 +400,11 @@ class MainActivity : Activity() {
                     }
                 }
             }
-            item.addView(text(symbol, 25f, if (selected) Color.WHITE else Color.rgb(73, 88, 116), true).apply {
+            item.addView(text(symbol, 25f, if (selected) Color.rgb(48, 100, 164) else Color.rgb(73, 88, 116), true).apply {
                 gravity = Gravity.CENTER
                 textAlignment = View.TEXT_ALIGNMENT_CENTER
             }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(29)))
-            item.addView(text(label, 14f, if (selected) Color.rgb(39, 49, 69) else Color.rgb(73, 88, 116), selected).apply {
+            item.addView(text(label, 14f, if (selected) Color.rgb(39, 65, 99) else Color.rgb(73, 88, 116), selected).apply {
                 gravity = Gravity.CENTER
                 textAlignment = View.TEXT_ALIGNMENT_CENTER
                 setTypeface(typeface, Typeface.BOLD)

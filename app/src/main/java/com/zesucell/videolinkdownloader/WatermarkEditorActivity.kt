@@ -143,8 +143,11 @@ class WatermarkEditorActivity : Activity() {
         root.addView(editRow)
 
         val effectButton = toolButton("效果：像素马赛克") {
+            info.text = "点击切换局部马赛克或局部模糊。"
+        }
+        effectButton.setOnClickListener {
             effectMode = 1 - effectMode
-            text = if (effectMode == 0) "效果：像素马赛克" else "效果：局部模糊"
+            effectButton.text = if (effectMode == 0) "效果：像素马赛克" else "效果：局部模糊"
             info.text = if (effectMode == 0) "已选择局部像素马赛克。" else "已选择局部柔化模糊。"
         }
         root.addView(effectButton, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 44).apply { topMargin = 6 })

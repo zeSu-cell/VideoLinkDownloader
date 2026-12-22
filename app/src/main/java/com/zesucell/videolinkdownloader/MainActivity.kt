@@ -10,6 +10,9 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
 import android.content.res.ColorStateList
 import android.graphics.drawable.RippleDrawable
 import android.graphics.Typeface
@@ -46,6 +49,9 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = Color.rgb(224, 236, 251)
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         showHome()
     }
 
@@ -80,13 +86,13 @@ class MainActivity : Activity() {
         }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(22), dp(18), dp(22), dp(28))
+            setPadding(dp(10), dp(18), dp(10), dp(28))
         }
         scroll.addView(root)
 
         // Keep the scenic breathing space, scaled to the device so the input card remains reachable.
         val scenicTopSpace = (resources.displayMetrics.heightPixels /
-            resources.displayMetrics.density * 0.16f).toInt().coerceIn(132, 190)
+            resources.displayMetrics.density * 0.215f).toInt().coerceIn(174, 206)
         root.addView(space(scenicTopSpace), params(height = dp(scenicTopSpace)))
 
         val inputPanel = LinearLayout(this).apply {
@@ -102,9 +108,7 @@ class MainActivity : Activity() {
             setPadding(dp(12), dp(5), dp(5), dp(5))
             elevation = dp(2).toFloat()
         }
-        inputRow.addView(text("↗", 27f, Color.rgb(45, 133, 244), true).apply {
-            gravity = Gravity.CENTER
-        }, LinearLayout.LayoutParams(dp(40), dp(50)))
+        inputRow.addView(ReferenceIconView("link", Color.rgb(39, 132, 244)), LinearLayout.LayoutParams(dp(40), dp(50)))
         linkInput = EditText(this).apply {
             hint = "请输入视频链接…"
             textSize = 15f
@@ -142,80 +146,38 @@ class MainActivity : Activity() {
             setPadding(dp(5), dp(10), dp(4), 0)
         }, params())
         root.addView(inputPanel, params())
-        root.addView(space(18), params(height = dp(18)))
-
-        val heading = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        heading.addView(text("▦", 23f, Color.rgb(48, 132, 239), true),
-            LinearLayout.LayoutParams(dp(32), ViewGroup.LayoutParams.WRAP_CONTENT))
-        heading.addView(text("视频工具", 19f, white, true), params())
-        root.addView(heading, params())
-        root.addView(text("常用功能，一触即达", 12f, muted).apply {
-            setPadding(0, dp(3), 0, dp(13))
-        }, params())
+        root.addView(space(13), params(height = dp(13)))
 
         data class Feature(val icon: String, val title: String, val description: String, val tint: Int, val action: () -> Unit)
         val features = listOf(
-            Feature("◇", "视频去水印", "识别并手动调整", Color.rgb(47, 139, 244)) { openVideoPicker() },
-            Feature("HD", "画质增强", "修复与清晰度提升", Color.rgb(145, 91, 226)) { openVideoPicker() },
-            Feature("▣", "视频下载", "粘贴链接快速解析", Color.rgb(255, 133, 75)) { linkInput.requestFocus(); showKeyboardAndPasteHint() },
-            Feature("♫", "音频提取", "从本地视频选择素材", Color.rgb(38, 181, 158)) { openVideoPicker() },
-            Feature("↓", "下载任务", "查看进度与下载记录", Color.rgb(42, 145, 235)) { showTasks() },
-            Feature("▤", "本地文件", "浏览已保存的媒体", Color.rgb(31, 181, 174)) { openLocalFiles() }
+            Feature("play", "视频去水印", "一键去除水印", Color.rgb(38, 135, 245)) { openVideoPicker() },
+            Feature("hd", "视频画质增强", "提升视频清晰度", Color.rgb(151, 92, 229)) { openVideoPicker() },
+            Feature("crop", "视频裁剪", "自由裁剪视频", Color.rgb(235, 80, 128)) { openVideoPicker() },
+            Feature("image", "视频转音频", "提取视频音频", Color.rgb(31, 190, 155)) { startActivity(Intent(this, BiliAudioActivity::class.java)) },
+            Feature("download", "批量下载", "支持多链接下载", Color.rgb(244, 123, 45)) { linkInput.requestFocus(); showKeyboardAndPasteHint() },
+            Feature("settings", "更多功能", "更多实用工具", Color.rgb(33, 181, 190)) { openLocalFiles() }
         )
         features.chunked(2).forEach { pair ->
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-            }
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
             pair.forEachIndexed { index, item ->
                 val card = LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL
-                    gravity = Gravity.CENTER
-                    background = GlassUi.surface(this@MainActivity, 22, true)
-                    setPadding(dp(9), dp(12), dp(9), dp(11))
-                    elevation = dp(7).toFloat()
-                    minimumHeight = dp(104)
-                    isClickable = true
-                    isFocusable = true
-                    foreground = RippleDrawable(ColorStateList.valueOf(Color.argb(34, 67, 132, 210)), null,
-                        GradientDrawable().apply { cornerRadius = dp(22).toFloat() })
+                    orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                    background = GlassUi.surface(this@MainActivity, 18, true)
+                    setPadding(dp(12), dp(9), dp(10), dp(9)); elevation = dp(5).toFloat(); minimumHeight = dp(78)
+                    isClickable = true; isFocusable = true
+                    foreground = RippleDrawable(ColorStateList.valueOf(Color.argb(34, 67, 132, 210)), null, GradientDrawable().apply { cornerRadius = dp(18).toFloat() })
                     setOnClickListener { item.action() }
                 }
-                val icon = text(item.icon, if (item.icon.length > 1) 16f else 24f, item.tint, true).apply {
-                    gravity = Gravity.CENTER
-                    background = GradientDrawable().apply {
-                        shape = GradientDrawable.OVAL
-                        setColor(Color.argb(43, Color.red(item.tint), Color.green(item.tint), Color.blue(item.tint)))
-                        setStroke(dp(1), Color.argb(65, Color.red(item.tint), Color.green(item.tint), Color.blue(item.tint)))
-                    }
-                }
-                card.addView(icon, LinearLayout.LayoutParams(dp(43), dp(43)).apply { bottomMargin = dp(7) })
-                val labels = LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL
-                    gravity = Gravity.CENTER
-                }
-                labels.addView(text(item.title, 14f, white, true).apply {
-                    gravity = Gravity.CENTER
-                    textAlignment = View.TEXT_ALIGNMENT_CENTER
-                }, params())
-                labels.addView(text(item.description, 10.5f, muted).apply {
-                    gravity = Gravity.CENTER
-                    textAlignment = View.TEXT_ALIGNMENT_CENTER
-                    maxLines = 1
-                    setPadding(0, dp(4), 0, 0)
-                }, params())
-                card.addView(labels, params())
-                row.addView(card, LinearLayout.LayoutParams(0, dp(108), 1f).apply {
-                    if (index == 0) marginEnd = dp(8) else marginStart = dp(8)
-                })
+                card.addView(ReferenceIconView(item.icon, item.tint), LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(10) })
+                val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
+                labels.addView(text(item.title, 13.5f, white, true).apply { maxLines = 1 }, params())
+                labels.addView(text(item.description, 10.5f, muted).apply { maxLines = 1; setPadding(0, dp(3), 0, 0) }, params())
+                card.addView(labels, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                card.addView(text("›", 22f, Color.rgb(129, 145, 170), true), LinearLayout.LayoutParams(dp(12), -2))
+                row.addView(card, LinearLayout.LayoutParams(0, dp(78), 1f).apply { if (index == 0) marginEnd = dp(7) else marginStart = dp(7) })
             }
-            if (pair.size == 1) row.addView(View(this), LinearLayout.LayoutParams(0, dp(108), 1f).apply { marginStart = dp(8) })
-            root.addView(row, params().apply { bottomMargin = dp(11) })
+            root.addView(row, params().apply { bottomMargin = dp(9) })
         }
-
         val note = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -236,6 +198,28 @@ class MainActivity : Activity() {
         statusText.setPadding(dp(2), dp(10), dp(2), dp(8))
         root.addView(statusText, params())
         setPage(scroll, "home")
+    }
+
+    /** Vector icons drawn locally to match the supplied UI reference. */
+    private inner class ReferenceIconView(private val kind: String, private val tint: Int) : View(this) {
+        private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val d = resources.displayMetrics.density; val cx = width / 2f; val cy = height / 2f; val r = minOf(width,height) * .47f
+            p.style = Paint.Style.FILL; p.shader = android.graphics.RadialGradient(cx-r*.25f,cy-r*.3f,r*1.5f,intArrayOf(Color.argb(105,255,255,255),Color.argb(48,Color.red(tint),Color.green(tint),Color.blue(tint))),null,android.graphics.Shader.TileMode.CLAMP)
+            canvas.drawCircle(cx,cy,r,p); p.shader=null; p.color=Color.argb(90,Color.red(tint),Color.green(tint),Color.blue(tint)); p.style=Paint.Style.STROKE; p.strokeWidth=d
+            canvas.drawCircle(cx,cy,r,p); p.style=Paint.Style.FILL; p.color=Color.WHITE; val s=r*.92f
+            when(kind){
+                "hd" -> { p.textAlign=Paint.Align.CENTER; p.textSize=15f*d; p.typeface=Typeface.DEFAULT_BOLD; canvas.drawText("HD",cx,cy+5*d,p) }
+                "play" -> canvas.drawPath(Path().apply{moveTo(cx-s*.28f,cy-s*.42f);lineTo(cx+s*.48f,cy);lineTo(cx-s*.28f,cy+s*.42f);close()},p)
+                "crop" -> { p.style=Paint.Style.STROKE;p.strokeWidth=3*d;canvas.drawPath(Path().apply{moveTo(cx-s*.4f,cy-s*.05f);lineTo(cx-s*.4f,cy-s*.42f);lineTo(cx-s*.03f,cy-s*.42f);moveTo(cx+s*.4f,cy+s*.05f);lineTo(cx+s*.4f,cy+s*.42f);lineTo(cx+s*.03f,cy+s*.42f)},p) }
+                "image" -> { canvas.drawPath(Path().apply{moveTo(cx-s*.48f,cy+s*.34f);lineTo(cx-s*.12f,cy-s*.12f);lineTo(cx+s*.10f,cy+s*.12f);lineTo(cx+s*.28f,cy-s*.20f);lineTo(cx+s*.49f,cy+s*.34f);close()},p);canvas.drawCircle(cx+s*.28f,cy-s*.34f,s*.09f,p) }
+                "download" -> { p.style=Paint.Style.STROKE;p.strokeWidth=3*d;p.strokeCap=Paint.Cap.ROUND;canvas.drawPath(Path().apply{moveTo(cx,cy-s*.48f);lineTo(cx,cy+s*.18f);moveTo(cx-s*.24f,cy-s*.02f);lineTo(cx,cy+s*.22f);lineTo(cx+s*.24f,cy-s*.02f);moveTo(cx-s*.38f,cy+s*.38f);lineTo(cx+s*.38f,cy+s*.38f)},p) }
+                "settings" -> { p.strokeWidth=4*d;p.strokeCap=Paint.Cap.ROUND;for(i in 0..7){val a=i*Math.PI/4;canvas.drawLine(cx+Math.cos(a).toFloat()*s*.25f,cy+Math.sin(a).toFloat()*s*.25f,cx+Math.cos(a).toFloat()*s*.48f,cy+Math.sin(a).toFloat()*s*.48f,p)};canvas.drawCircle(cx,cy,s*.25f,p);p.color=tint;canvas.drawCircle(cx,cy,s*.10f,p) }
+                "link" -> { p.style=Paint.Style.STROKE;p.strokeWidth=2.7f*d;p.strokeCap=Paint.Cap.ROUND;canvas.drawPath(Path().apply{moveTo(cx-s*.05f,cy-s*.18f);lineTo(cx+s*.15f,cy-s*.38f);quadTo(cx+s*.48f,cy-s*.55f,cx+s*.49f,cy-s*.25f);quadTo(cx+s*.48f,cy-s*.12f,cx+s*.31f,cy+s*.04f);moveTo(cx+s*.05f,cy+s*.18f);lineTo(cx-s*.15f,cy+s*.38f);quadTo(cx-s*.48f,cy+s*.55f,cx-s*.49f,cy+s*.25f);quadTo(cx-s*.48f,cy+s*.12f,cx-s*.31f,cy-s*.04f)},p) }
+            }
+            p.style=Paint.Style.FILL
+        }
     }
 
     private fun showKeyboardAndPasteHint() {

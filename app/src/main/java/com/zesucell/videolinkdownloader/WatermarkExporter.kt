@@ -33,6 +33,7 @@ object WatermarkExporter {
         regions: List<RectF>,
         mode: Int,
         blockSizePx: Float,
+        enhanceLevel: Int,
         callback: Callback
     ) {
         if (regions.isEmpty()) {
@@ -54,7 +55,7 @@ object WatermarkExporter {
         try {
             val immutableRegions = regions.take(12).map { RectF(it) }
             val editedItem = EditedMediaItem.Builder(MediaItem.fromUri(source))
-                .setEffects(Effects(emptyList(), listOf(PixelateRegionEffect(immutableRegions, mode, blockSizePx))))
+                .setEffects(Effects(emptyList(), listOf(PixelateRegionEffect(immutableRegions, mode, blockSizePx, enhanceLevel))))
                 .build()
             val mainHandler = Handler(Looper.getMainLooper())
             val transformer = Transformer.Builder(appContext)

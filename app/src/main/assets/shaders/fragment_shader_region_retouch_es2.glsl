@@ -52,8 +52,26 @@ vec4 applyRegion(vec4 originalColor, vec4 r, vec2 uv) {
   return originalColor;
 }
 
+bool isRetouchRegion(vec2 uv) {
+  vec2 minUv;
+  vec2 maxUv;
+  if (uRegionCount > 0) { minUv = vec2(uRegion0.x, 1.0-uRegion0.w); maxUv = vec2(uRegion0.z, 1.0-uRegion0.y); if (uv.x>=minUv.x && uv.x<=maxUv.x && uv.y>=minUv.y && uv.y<=maxUv.y) return true; }
+  if (uRegionCount > 1) { minUv = vec2(uRegion1.x, 1.0-uRegion1.w); maxUv = vec2(uRegion1.z, 1.0-uRegion1.y); if (uv.x>=minUv.x && uv.x<=maxUv.x && uv.y>=minUv.y && uv.y<=maxUv.y) return true; }
+  if (uRegionCount > 2) { minUv = vec2(uRegion2.x, 1.0-uRegion2.w); maxUv = vec2(uRegion2.z, 1.0-uRegion2.y); if (uv.x>=minUv.x && uv.x<=maxUv.x && uv.y>=minUv.y && uv.y<=maxUv.y) return true; }
+  if (uRegionCount > 3) { minUv = vec2(uRegion3.x, 1.0-uRegion3.w); maxUv = vec2(uRegion3.z, 1.0-uRegion3.y); if (uv.x>=minUv.x && uv.x<=maxUv.x && uv.y>=minUv.y && uv.y<=maxUv.y) return true; }
+  if (uRegionCount > 4) { minUv = vec2(uRegion4.x, 1.0-uRegion4.w); maxUv = vec2(uRegion4.z, 1.0-uRegion4.y); if (uv.x>=minUv.x && uv.x<=maxUv.x && uv.y>=minUv.y && uv.y<=maxUv.y) return true; }
+  if (uRegionCount > 5) { minUv = vec2(uRegion5.x, 1.0-uRegion5.w); maxUv = vec2(uRegion5.z, 1.0-uRegion5.y); if (uv.x>=minUv.x && uv.x<=maxUv.x && uv.y>=minUv.y && uv.y<=maxUv.y) return true; }
+  if (uRegionCount > 6) { minUv = vec2(uRegion6.x, 1.0-uRegion6.w); maxUv = vec2(uRegion6.z, 1.0-uRegion6.y); if (uv.x>=minUv.x && uv.x<=maxUv.x && uv.y>=minUv.y && uv.y<=maxUv.y) return true; }
+  if (uRegionCount > 7) { minUv = vec2(uRegion7.x, 1.0-uRegion7.w); maxUv = vec2(uRegion7.z, 1.0-uRegion7.y); if (uv.x>=minUv.x && uv.x<=maxUv.x && uv.y>=minUv.y && uv.y<=maxUv.y) return true; }
+  if (uRegionCount > 8) { minUv = vec2(uRegion8.x, 1.0-uRegion8.w); maxUv = vec2(uRegion8.z, 1.0-uRegion8.y); if (uv.x>=minUv.x && uv.x<=maxUv.x && uv.y>=minUv.y && uv.y<=maxUv.y) return true; }
+  if (uRegionCount > 9) { minUv = vec2(uRegion9.x, 1.0-uRegion9.w); maxUv = vec2(uRegion9.z, 1.0-uRegion9.y); if (uv.x>=minUv.x && uv.x<=maxUv.x && uv.y>=minUv.y && uv.y<=maxUv.y) return true; }
+  if (uRegionCount > 10) { minUv = vec2(uRegion10.x, 1.0-uRegion10.w); maxUv = vec2(uRegion10.z, 1.0-uRegion10.y); if (uv.x>=minUv.x && uv.x<=maxUv.x && uv.y>=minUv.y && uv.y<=maxUv.y) return true; }
+  if (uRegionCount > 11) { minUv = vec2(uRegion11.x, 1.0-uRegion11.w); maxUv = vec2(uRegion11.z, 1.0-uRegion11.y); if (uv.x>=minUv.x && uv.x<=maxUv.x && uv.y>=minUv.y && uv.y<=maxUv.y) return true; }
+  return false;
+}
+
 vec4 enhanceColor(vec2 uv, vec4 source) {
-  if (uEnhanceLevel == 0) return source;
+  if (uEnhanceLevel == 0 || isRetouchRegion(uv)) return source;
   vec2 px = 1.0 / uFrameSize;
   vec3 north = texture2D(uTexSampler, clamp(uv + vec2(0.0, px.y), 0.0, 1.0)).rgb;
   vec3 south = texture2D(uTexSampler, clamp(uv - vec2(0.0, px.y), 0.0, 1.0)).rgb;

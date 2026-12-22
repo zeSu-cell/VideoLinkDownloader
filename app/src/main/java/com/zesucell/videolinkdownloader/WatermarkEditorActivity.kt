@@ -178,14 +178,13 @@ class WatermarkEditorActivity : Activity() {
                 override fun onStopTrackingTouch(bar: SeekBar?) {}
             })
         })
-        val enhanceButton = toolButton("画质增强：标准") {
+        lateinit var enhanceButton: Button
+        enhanceButton = toolButton("画质增强：标准") {
             enhanceLevel = (enhanceLevel + 1) % 3
-            enhanceButtonLabelUpdate@ run {
-                enhanceButton.text = when (enhanceLevel) {
-                    0 -> "画质增强：关闭"
-                    1 -> "画质增强：标准"
-                    else -> "画质增强：强"
-                }
+            enhanceButton.text = when (enhanceLevel) {
+                0 -> "画质增强：关闭"
+                1 -> "画质增强：标准"
+                else -> "画质增强：强"
             }
             info.text = when (enhanceLevel) {
                 0 -> "已关闭画质增强，仅执行去水印。"

@@ -436,7 +436,16 @@ class MainActivity : Activity() {
         val root = pageRoot()
         root.addView(text("本地文件", 26f, white, true), params())
         root.addView(text("快速浏览和打开手机中已保存的媒体文件。", 13f, muted)
-            .apply { setPadding(0, dp(8), 0, dp(18)) }, params())
+            .apply { setPadding(0, dp(8), 0, dp(16)) }, params())
+        val browseHeading = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(2), 0, 0, dp(10))
+        }
+        browseHeading.addView(text("▦", 20f, Color.rgb(48, 132, 239), true),
+            LinearLayout.LayoutParams(dp(30), ViewGroup.LayoutParams.WRAP_CONTENT))
+        browseHeading.addView(text("按类型浏览", 16f, white, true), params())
+        root.addView(browseHeading, params())
 
         data class FileEntry(val icon: String, val title: String, val detail: String, val tint: Int, val mime: String)
         val entries = listOf(
@@ -448,8 +457,8 @@ class MainActivity : Activity() {
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                background = GlassUi.surface(this@MainActivity, 20)
-                setPadding(dp(14), dp(13), dp(14), dp(13))
+                background = GlassUi.surface(this@MainActivity, 22, true)
+                setPadding(dp(15), dp(14), dp(15), dp(14))
                 elevation = dp(5).toFloat()
                 minimumHeight = dp(76)
                 isClickable = true
@@ -482,8 +491,8 @@ class MainActivity : Activity() {
 
         val locationCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = GlassUi.surface(this@MainActivity, 18, true)
-            setPadding(dp(15), dp(14), dp(15), dp(14))
+            background = GlassUi.surface(this@MainActivity, 20, true)
+            setPadding(dp(16), dp(15), dp(16), dp(15))
             elevation = dp(3).toFloat()
         }
         locationCard.addView(text("默认保存位置", 14f, white, true), params())
@@ -681,8 +690,8 @@ class MainActivity : Activity() {
                 }
                 val card = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
-                    background = GlassUi.surface(this@MainActivity, 18)
-                    setPadding(dp(16), dp(14), dp(16), dp(14))
+                    background = GlassUi.surface(this@MainActivity, 20, true)
+                    setPadding(dp(16), dp(15), dp(16), dp(15))
                     elevation = dp(5).toFloat()
                     minimumHeight = dp(76)
                 }
@@ -747,8 +756,8 @@ class MainActivity : Activity() {
         }
         val summary = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            background = GlassUi.surface(this@MainActivity, 18, true)
-            setPadding(dp(10), dp(12), dp(10), dp(12))
+            background = GlassUi.surface(this@MainActivity, 20, true)
+            setPadding(dp(12), dp(14), dp(12), dp(14))
             elevation = dp(3).toFloat()
         }
         fun addTaskMetric(value: Int, label: String, tint: Int) {

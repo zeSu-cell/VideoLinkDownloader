@@ -26,8 +26,9 @@ class WatermarkEditorActivity : Activity() {
     private lateinit var overlay: RegionOverlay
     private lateinit var video: VideoView
     private lateinit var info: TextView
-    private lateinit var opacityLabel: TextView
-    private var opacity = 100
+    private lateinit var strengthLabel: TextView
+    private var effectMode = 0
+    private var blockSizePx = 18f
     private var scanHandle: LocalTextScanner.ScanHandle? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -105,70 +106,78 @@ class WatermarkEditorActivity : Activity() {
             true
         }
 
-        val regionButtons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        regionButtons.addView(toolButton("自动扫描") {
+        val scanRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        scanRow.addView(toolButton("自动扫描") {
             scanHandle?.cancel()
-            info.text = "正在本地扫描视频文字区域…";
+            info.text = "正在本地扫描视频文字区域…"
             scanHandle = LocalTextScanner.scan(this, uri, object : LocalTextScanner.Callback {
                 override fun onProgress(current: Int, total: Int) {
                     info.text = "本地文字扫描：$current / $total 帧"
                 }
                 override fun onCompleted(candidates: List<LocalTextScanner.Candidate>) {
                     overlay.addRegions(candidates.map { it.bounds })
-                    info.text = if (candidates.isEmpty()) "没有找到稳定的文字候选区域。可以手动添加遮挡。" else
+                    info.text = if (candidates.isEmpty()) "没有找到稳定的文字候选区域。可以手动添加区域。" else
                         "找到 ${candidates.size} 个文字候选区域。请逐个检查，删除字幕等误识别区域。"
                 }
                 override fun onError(message: String) { info.text = "扫描失败：$message" }
             })
         }, weightParams())
-        regionButtons.addView(toolButton("＋ 添加区域") {
+        scanRow.addView(toolButton("＋ 添加区域") {
             overlay.addRegion()
-            info.text = "已添加遮挡区域。拖动矩形调整位置。"
+            info.text = "已添加区域。拖动矩形调整位置。"
         }, weightParams())
-        regionButtons.addView(toolButton("播放 / 暂停") {
+        scanRow.addView(toolButton("播放 / 暂停") {
             if (video.isPlaying) video.pause() else video.start()
         }, weightParams())
-        regionButtons.addView(toolButton("清空全部") {
+        root.addView(scanRow)
+
+        val editRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        editRow.addView(toolButton("清空全部") {
             overlay.clearAll()
-            info.text = "已清空所有遮挡区域。"
+            info.text = "已清空所有区域。"
         }, weightParams())
-        regionButtons.addView(toolButton("删除选中") {
+        editRow.addView(toolButton("删除选中") {
             if (overlay.removeSelected()) info.text = "已删除选中区域。"
             else info.text = "请先点选一个区域。"
         }, weightParams())
-        root.addView(regionButtons)
+        root.addView(editRow)
 
-        opacityLabel = TextView(this).apply {
-            text = "遮挡不透明度：$opacity%"
+        val effectButton = toolButton("效果：像素马赛克") {
+            effectMode = 1 - effectMode
+            text = if (effectMode == 0) "效果：像素马赛克" else "效果：局部模糊"
+            info.text = if (effectMode == 0) "已选择局部像素马赛克。" else "已选择局部柔化模糊。"
+        }
+        root.addView(effectButton, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 44).apply { topMargin = 6 })
+
+        strengthLabel = TextView(this).apply {
+            text = "处理强度 / 像素块：${blockSizePx.toInt()} px"
             setTextColor(Color.WHITE)
             textSize = 13f
             setPadding(0, 8, 0, 0)
         }
-        root.addView(opacityLabel)
+        root.addView(strengthLabel)
         root.addView(SeekBar(this).apply {
-            max = 100
-            progress = opacity
+            max = 44
+            progress = 14
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) {
-                    opacity = value
-                    opacityLabel.text = "遮挡不透明度：$opacity%"
-                    info.text = "遮挡不透明度：$opacity%"
+                    blockSizePx = (value + 4).toFloat()
+                    strengthLabel.text = "处理强度 / 像素块：${blockSizePx.toInt()} px"
                 }
                 override fun onStartTrackingTouch(bar: SeekBar?) {}
                 override fun onStopTrackingTouch(bar: SeekBar?) {}
             })
         })
-
-        root.addView(toolButton("导出遮挡后的视频") {
+        root.addView(toolButton("导出处理后的视频") {
             val regions = overlay.snapshot()
             if (regions.isEmpty()) {
                 info.text = "请先添加至少一个遮挡区域。"
                 return@toolButton
             }
             video.pause()
-            info.text = "正在本地逐帧处理并导出…请保持应用打开。"
+            info.text = "正在本地 GPU 处理并导出…请保持应用打开。"
             WatermarkExporter.export(
-                this, uri, regions, opacity * 255 / 100,
+                this, uri, regions, effectMode, blockSizePx,
                 object : WatermarkExporter.Callback {
                     override fun onCompleted(output: Uri) {
                         info.text = "导出完成：视频已保存到 Movies/VideoStudio。"
@@ -209,12 +218,6 @@ class WatermarkEditorActivity : Activity() {
         textSize = 13f
         setTextColor(Color.WHITE)
         setOnClickListener { action() }
-    }
-
-    override fun onDestroy() {
-        scanHandle?.cancel()
-        scanHandle = null
-        super.onDestroy()
     }
 
     override fun onDestroy() {

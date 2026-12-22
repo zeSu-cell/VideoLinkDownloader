@@ -37,6 +37,7 @@ object RealEsrganRuntime {
     }
 
     private val upscaleCancelled = AtomicBoolean(false)
+    private val upscaleBusy = AtomicBoolean(false)
     private val installCancelled = AtomicBoolean(false)
     private val installBusy = AtomicBoolean(false)
     @Volatile private var activeProcess: Process? = null
@@ -280,6 +281,10 @@ object RealEsrganRuntime {
         scale: Int = 4,
         callback: ProcessCallback
     ) {
+        if (!upscaleBusy.compareAndSet(false, true)) {
+            callback.onError("已有 Real-ESRGAN 超分任务正在运行，请稍后再试。")
+            return
+        }
         thread(name = "realesrgan-frame") {
             try {
                 require(input.isFile) { "找不到待处理图片帧" }
@@ -317,6 +322,9 @@ object RealEsrganRuntime {
             } catch (error: Exception) {
                 output.delete()
                 callback.onError(if (upscaleCancelled.get()) "已取消 AI 超分处理。" else error.message ?: "AI 超分处理失败")
+            } finally {
+                activeProcess = null
+                upscaleBusy.set(false)
             }
         }
     }

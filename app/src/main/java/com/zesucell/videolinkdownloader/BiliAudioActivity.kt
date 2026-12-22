@@ -422,8 +422,13 @@ class BiliAudioActivity : Activity() {
         val collection = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
             MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
         else MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
-        val outputUri = contentResolver.insert(collection, values)
-            ?: throw IllegalStateException("无法在音乐目录创建文件")
+        val outputUri = try {
+            contentResolver.insert(collection, values)
+                ?: throw IllegalStateException("无法在音乐目录创建文件")
+        } catch (error: Exception) {
+            extractor.release()
+            throw error
+        }
         var muxer: MediaMuxer? = null
         var started = false
         try {

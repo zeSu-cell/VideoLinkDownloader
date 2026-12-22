@@ -318,6 +318,12 @@ object VideoFrameMiGanRepair {
 
     private val worker = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
+    private val cancelled = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val busy = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    fun cancel() {
+        cancelled.set(true)
+    }
 
     fun repair(
         context: Context,
@@ -332,6 +338,11 @@ object VideoFrameMiGanRepair {
             callback.onError("请至少选择一个需要修复的区域。")
             return
         }
+        if (!busy.compareAndSet(false, true)) {
+            callback.onError("已有 MI-GAN 修复任务正在运行。")
+            return
+        }
+        cancelled.set(false)
         worker.execute {
             var frame: Bitmap? = null
             var repaired: Bitmap? = null
@@ -344,7 +355,8 @@ object VideoFrameMiGanRepair {
                     android.media.MediaMetadataRetriever.OPTION_CLOSEST
                 ) ?: throw IllegalStateException("无法提取当前视频画面")
                 retriever.release()
-                main.post { callback.onProgress("首次使用正在下载并校验约 28MB 的 MI-GAN 模型…") }
+                check(!cancelled.get()) { "已取消 MI-GAN 修复。" }
+                main.post { callback.onProgress("首次使用正在下载并校验约 28MB 的 MI-GAN 模型…（下载阶段取消将在下载结束后生效）") }
                 MiGanInpaintRuntime.ensureReady(app, object : MiGanInpaintRuntime.DownloadCallback {
                     override fun onProgress(downloadedBytes: Long, totalBytes: Long) {
                         val percent = if (totalBytes > 0) {
@@ -355,25 +367,31 @@ object VideoFrameMiGanRepair {
                         main.post { callback.onProgress("正在下载 MI-GAN 模型：$percent") }
                     }
                 })
+                check(!cancelled.get()) { "已取消 MI-GAN 修复。" }
                 workingFrame = frame
                 regions.forEachIndexed { index, region ->
+                    check(!cancelled.get()) { "已取消 MI-GAN 修复。" }
                     main.post { callback.onProgress("MI-GAN 正在修复第 ${index + 1}/${regions.size} 个区域…") }
                     val current = workingFrame ?: throw IllegalStateException("当前修复帧已释放")
                     val next = MiGanInpaintRuntime.inpaint(current, region)
                     if (current !== frame) current.recycle()
                     workingFrame = next
                 }
+                check(!cancelled.get()) { "已取消 MI-GAN 修复。" }
                 repaired = workingFrame
                 workingFrame = null
                 val saved = saveImage(app, repaired)
                 main.post { callback.onCompleted(saved) }
             } catch (error: Exception) {
-                main.post { callback.onError(error.message ?: "MI-GAN 修复失败") }
+                main.post {
+                    callback.onError(if (cancelled.get()) "已取消 MI-GAN 修复。" else error.message ?: "MI-GAN 修复失败")
+                }
             } finally {
                 try { retriever.release() } catch (_: Exception) { }
                 frame?.recycle()
                 workingFrame?.takeIf { it !== frame }?.recycle()
                 if (repaired !== frame) repaired?.recycle()
+                busy.set(false)
             }
         }
     }

@@ -123,8 +123,8 @@ class WatermarkEditorActivity : Activity() {
             })
         }, weightParams())
         scanRow.addView(toolButton("＋ 添加区域") {
-            overlay.addRegion()
-            info.text = "已添加区域。拖动矩形调整位置。"
+            info.text = if (overlay.addRegion()) "已添加区域。拖动矩形调整位置。" else
+                "最多支持 12 个处理区域。"
         }, weightParams())
         scanRow.addView(toolButton("播放 / 暂停") {
             if (video.isPlaying) video.pause() else video.start()
@@ -244,16 +244,18 @@ class WatermarkEditorActivity : Activity() {
 
         init { isClickable = true }
 
-        fun addRegion() {
+        fun addRegion(): Boolean {
+            if (regions.size >= 12) return false
             regions.add(RectF(0.35f, 0.38f, 0.65f, 0.58f))
             selected = regions.lastIndex
             invalidate()
+            return true
         }
 
         fun snapshot(): List<RectF> = regions.map { RectF(it) }
 
         fun addRegions(items: List<RectF>) {
-            items.forEach { candidate ->
+            items.take((12 - regions.size).coerceAtLeast(0)).forEach { candidate ->
                 regions.add(RectF(candidate))
             }
             selected = if (regions.isEmpty()) -1 else regions.lastIndex

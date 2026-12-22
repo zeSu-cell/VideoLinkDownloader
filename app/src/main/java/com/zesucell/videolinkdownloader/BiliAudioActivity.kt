@@ -225,7 +225,11 @@ class BiliAudioActivity : Activity() {
             connection.setRequestProperty("User-Agent", "Mozilla/5.0")
             connection.setRequestProperty("Referer", "https://www.bilibili.com/")
             connection.connect()
-            if (connection.responseCode !in 200..299) throw IllegalStateException("音频流请求失败（HTTP ${connection.responseCode}）")
+            val responseCode = connection.responseCode
+            if (responseCode !in 200..299) throw IllegalStateException("音频流请求失败（HTTP $responseCode）")
+            val maxBytes = 512L * 1024L * 1024L
+            val declaredLength = connection.contentLengthLong
+            if (declaredLength > maxBytes) throw IllegalStateException("音频文件超过 512 MB 安全限制")
             val input = connection.inputStream
             val output = contentResolver.openOutputStream(outputUri, "w") ?: throw IllegalStateException("无法写入音频文件")
             var total = 0L
@@ -235,8 +239,9 @@ class BiliAudioActivity : Activity() {
                     while (true) {
                         val count = source.read(buffer)
                         if (count < 0) break
-                        sink.write(buffer, 0, count)
                         total += count
+                        if (total > maxBytes) throw IllegalStateException("音频文件超过 512 MB 安全限制")
+                        sink.write(buffer, 0, count)
                     }
                     sink.flush()
                 }

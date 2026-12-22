@@ -113,7 +113,9 @@ object ShareLinkResolver {
             .replace("&amp;", "&")
             .replace("\\u003D", "=")
             .replace("\\u003d", "=")
-        value = try { URLDecoder.decode(value, "UTF-8") } catch (_: Exception) { value }
+        if (!value.startsWith("http", ignoreCase = true) && value.contains("%3A", ignoreCase = true)) {
+            value = try { URLDecoder.decode(value, "UTF-8") } catch (_: Exception) { value }
+        }
         if (value.startsWith("//")) value = "https:$value"
         return value.trim().trimEnd('\\', '"', '\'', ',', ')', ']', ';')
     }

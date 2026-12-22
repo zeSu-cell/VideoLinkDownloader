@@ -119,8 +119,7 @@ class MainActivity : Activity() {
         data class Feature(val icon: String, val title: String, val description: String, val action: () -> Unit)
         val cards = listOf(
             Feature("⬇", "视频下载", "下载可直接访问的视频文件") { startDirectDownload() },
-            Feature("✧", "AI 去水印", "本地优先 · 自动识别与手动选区") { openVideoPicker() },
-            Feature("✦", "画质增强", "本地视频增强与 AI 超分引擎") { installAiEngine() },
+            Feature("✦", "AI 视频画质修复", "去水印 · AI 修复 · 清晰度增强 · AI 超分") { openVideoPicker() },
             Feature("♫", "B站音频提取", "识别公开视频 · 提取可用音轨") {
                 startActivity(Intent(this, BiliAudioActivity::class.java))
             },

@@ -148,7 +148,11 @@ class AudioTrackMuxer(
             extractor.sampleTime.coerceAtLeast(0L),
             extractor.sampleFlags
         )
-        return info.presentationTimeUs
+        val presentationTimeUs = info.presentationTimeUs
+        // readSampleData() does not move the extractor; advance only after the
+        // current sample has been copied into our private buffer.
+        extractor.advance()
+        return presentationTimeUs
     }
 
     private fun checkNotCancelled() {

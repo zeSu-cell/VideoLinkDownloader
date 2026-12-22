@@ -26,6 +26,7 @@ class WatermarkEditorActivity : Activity() {
     private lateinit var overlay: RegionOverlay
     private lateinit var video: VideoView
     private lateinit var info: TextView
+    private lateinit var opacityLabel: TextView
     private var opacity = 100
     private var scanHandle: LocalTextScanner.ScanHandle? = null\n    private var scanHandle: LocalTextScanner.ScanHandle? = null
 
@@ -127,24 +128,30 @@ class WatermarkEditorActivity : Activity() {
         regionButtons.addView(toolButton("播放 / 暂停") {
             if (video.isPlaying) video.pause() else video.start()
         }, weightParams())
+        regionButtons.addView(toolButton("清空全部") {
+            overlay.clearAll()
+            info.text = "已清空所有遮挡区域。"
+        }, weightParams())
         regionButtons.addView(toolButton("删除选中") {
             if (overlay.removeSelected()) info.text = "已删除选中区域。"
             else info.text = "请先点选一个区域。"
         }, weightParams())
         root.addView(regionButtons)
 
-        root.addView(TextView(this).apply {
+        opacityLabel = TextView(this).apply {
             text = "遮挡不透明度：$opacity%"
             setTextColor(Color.WHITE)
             textSize = 13f
             setPadding(0, 8, 0, 0)
-        })
+        }
+        root.addView(opacityLabel)
         root.addView(SeekBar(this).apply {
             max = 100
             progress = opacity
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) {
                     opacity = value
+                    opacityLabel.text = "遮挡不透明度：$opacity%"
                     info.text = "遮挡不透明度：$opacity%"
                 }
                 override fun onStartTrackingTouch(bar: SeekBar?) {}
@@ -238,6 +245,12 @@ class WatermarkEditorActivity : Activity() {
                 regions.add(RectF(candidate))
             }
             selected = if (regions.isEmpty()) -1 else regions.lastIndex
+            invalidate()
+        }
+
+        fun clearAll() {
+            regions.clear()
+            selected = -1
             invalidate()
         }
 

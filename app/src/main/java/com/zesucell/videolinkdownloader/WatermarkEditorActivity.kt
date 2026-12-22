@@ -590,6 +590,12 @@ class WatermarkEditorActivity : Activity() {
     override fun onDestroy() {
         scanHandle?.cancel()
         scanHandle = null
+        // If the editor is actually being closed, stop background exports as well.
+        // Do not cancel on configuration changes where the Activity is being recreated.
+        if (isFinishing) {
+            WatermarkExporter.cancel()
+            VideoEnhanceExporter.cancel()
+        }
         super.onDestroy()
     }
 

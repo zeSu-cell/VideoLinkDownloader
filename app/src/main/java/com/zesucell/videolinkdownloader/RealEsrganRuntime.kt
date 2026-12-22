@@ -142,6 +142,9 @@ object RealEsrganRuntime {
                 val executable = staging.walkTopDown().firstOrNull {
                     it.isFile && it.name == "realsr-ncnn"
                 } ?: throw IllegalStateException("模型包中没有找到 realsr-ncnn 运行程序")
+                if (!isArm64Elf(executable)) {
+                    throw IllegalStateException("当前安装包仅支持 ARM64，下载的 Real-ESRGAN 执行文件不是 ARM64。")
+                }
                 val model = staging.walkTopDown().firstOrNull {
                     it.isDirectory && it.name.startsWith("models-") &&
                         File(it, "x4.param").exists() && File(it, "x4.bin").exists()
@@ -229,7 +232,7 @@ object RealEsrganRuntime {
         val root = File(context.applicationContext.filesDir, "ai-realesrgan/runtime")
         if (!root.isDirectory) return null
         val executable = root.walkTopDown().firstOrNull {
-            it.isFile && it.name == "realsr-ncnn" && it.canExecute()
+            it.isFile && it.name == "realsr-ncnn" && it.canExecute() && isArm64Elf(it)
         } ?: return null
         val model = root.walkTopDown().firstOrNull { directory ->
             if (!directory.isDirectory || !directory.name.startsWith("models-")) {
@@ -242,6 +245,27 @@ object RealEsrganRuntime {
             }
         } ?: return null
         return RuntimeFiles(executable, model)
+    }
+
+    private fun isArm64Elf(file: File): Boolean {
+        return runCatching {
+            file.inputStream().use { input ->
+                val header = ByteArray(20)
+                var offset = 0
+                while (offset < header.size) {
+                    val count = input.read(header, offset, header.size - offset)
+                    if (count < 0) return@use false
+                    offset += count
+                }
+                header[0] == 0x7f.toByte() &&
+                    header[1] == 'E'.code.toByte() &&
+                    header[2] == 'L'.code.toByte() &&
+                    header[3] == 'F'.code.toByte() &&
+                    header[4] == 2.toByte() &&
+                    header[5] == 1.toByte() &&
+                    (header[18].toInt() and 0xff) == 183
+            }
+        }.getOrDefault(false)
     }
 
     private fun runProcess(arguments: List<String>) {

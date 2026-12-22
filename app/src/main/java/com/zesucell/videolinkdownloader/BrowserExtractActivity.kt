@@ -1,0 +1,195 @@
+package com.zesucell.videolinkdownloader
+
+import android.app.Activity
+import android.app.DownloadManager
+import android.content.Context
+import android.graphics.Color
+import android.net.Uri
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.Gravity
+import android.view.View
+import android.webkit.CookieManager
+import android.webkit.JavascriptInterface
+import android.webkit.WebChromeClient
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import android.os.Environment
+import org.json.JSONArray
+import java.net.URL
+
+/**
+ * Interactive fallback for platforms whose playable URL is injected after page load.
+ * The user remains in control of login and playback; only observed media URLs are offered.
+ */
+class BrowserExtractActivity : Activity() {
+    private lateinit var webView: WebView
+    private lateinit var status: TextView
+    private lateinit var downloadButton: Button
+    private var selectedMediaUrl: String? = null
+    private val handler = Handler(Looper.getMainLooper())
+    private val poll = object : Runnable {
+        override fun run() {
+            if (::webView.isInitialized) scanPage()
+            handler.postDelayed(this, 1800)
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        CookieManager.getInstance().setAcceptCookie(true)
+        CookieManager.getInstance().setAcceptThirdPartyCookies(WebView(this), true)
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(18, 16, 18, 12)
+            setBackgroundColor(Color.rgb(239, 244, 252))
+        }
+        status = TextView(this).apply {
+            text = "正在打开作品页。页面加载或播放视频后，会自动检测媒体资源。"
+            textSize = 14f
+            setTextColor(Color.rgb(55, 67, 88))
+            setPadding(4, 6, 4, 10)
+        }
+        root.addView(status, LinearLayout.LayoutParams(-1, -2))
+        webView = WebView(this).apply {
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.mediaPlaybackRequiresUserGesture = false
+            settings.loadsImagesAutomatically = true
+            settings.javaScriptCanOpenWindowsAutomatically = false
+            CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+            addJavascriptInterface(MediaBridge(), "VideoCapture")
+            webChromeClient = WebChromeClient()
+            webViewClient = object : WebViewClient() {
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    status.text = "页面已加载。若没有自动识别，请点击播放视频，或先登录后再检测。"
+                    scanPage()
+                }
+            }
+        }
+        root.addView(webView, LinearLayout.LayoutParams(-1, 0, 1f))
+        val actions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        val scanButton = Button(this).apply {
+            text = "重新检测"
+            isAllCaps = false
+            setOnClickListener { scanPage() }
+        }
+        downloadButton = Button(this).apply {
+            text = "下载已识别视频"
+            isAllCaps = false
+            isEnabled = false
+            setOnClickListener { downloadSelected() }
+        }
+        actions.addView(scanButton, LinearLayout.LayoutParams(0, 52, 1f))
+        actions.addView(downloadButton, LinearLayout.LayoutParams(0, 52, 1f))
+        root.addView(actions, LinearLayout.LayoutParams(-1, -2))
+        setContentView(root)
+
+        val raw = intent.getStringExtra("share_text").orEmpty()
+        val target = ShareLinkResolver.extractUrl(raw) ?: raw.trim()
+        if (target.startsWith("https://") || target.startsWith("http://")) {
+            webView.loadUrl(target, mapOf("User-Agent" to USER_AGENT))
+        } else {
+            status.text = "没有找到可打开的网页链接。"
+        }
+    }
+
+    private fun scanPage() {
+        if (!::webView.isInitialized) return
+        val script = """
+            (function() {
+              var urls = [];
+              document.querySelectorAll('video').forEach(function(v) {
+                if (v.currentSrc) urls.push(v.currentSrc);
+                if (v.src) urls.push(v.src);
+                v.querySelectorAll('source').forEach(function(s) { if (s.src) urls.push(s.src); });
+              });
+              performance.getEntriesByType('resource').forEach(function(e) {
+                if (e.name && /video|\.mp4|\.m3u8|mime_type=video|tos-cn-ve/i.test(e.name)) urls.push(e.name);
+              });
+              window.VideoCapture.onCandidates(JSON.stringify(Array.from(new Set(urls))));
+            })();
+        """.trimIndent()
+        webView.evaluateJavascript(script, null)
+    }
+
+    private inner class MediaBridge {
+        @JavascriptInterface
+        fun onCandidates(json: String) {
+            try {
+                val array = JSONArray(json)
+                val found = (0 until array.length()).mapNotNull { array.optString(it) }
+                    .firstOrNull { candidate ->
+                        candidate.startsWith("https://") || candidate.startsWith("http://")
+                    } ?: return
+                runOnUiThread {
+                    selectedMediaUrl = found
+                    downloadButton.isEnabled = true
+                    status.text = "已发现媒体资源：${found.substringBefore('?').takeLast(70)}"
+                }
+            } catch (_: Exception) { }
+        }
+    }
+
+    private fun downloadSelected() {
+        val media = selectedMediaUrl ?: return
+        try {
+            val page = webView.url.orEmpty()
+            val request = DownloadManager.Request(Uri.parse(media))
+                .setTitle("已识别的视频")
+                .setDescription("全能视频助手 · 动态网页识别")
+                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                .setAllowedOverMetered(true)
+                .setAllowedOverRoaming(false)
+                .addRequestHeader("User-Agent", webView.settings.userAgentString.ifBlank { USER_AGENT })
+                .setDestinationInExternalPublicDir(
+                    Environment.DIRECTORY_MOVIES,
+                    "VideoStudio/video_${System.currentTimeMillis()}.mp4"
+                )
+            if (page.isNotBlank()) request.addRequestHeader("Referer", page)
+            CookieManager.getInstance().getCookie(media)?.let {
+                if (it.isNotBlank()) request.addRequestHeader("Cookie", it)
+            }
+            val manager = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+            manager.enqueue(request)
+            Toast.makeText(this, "下载任务已加入队列", Toast.LENGTH_LONG).show()
+            finish()
+        } catch (e: Exception) {
+            status.text = "创建下载任务失败：${e.message}"
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        handler.removeCallbacks(poll)
+        handler.post(poll)
+    }
+
+    override fun onPause() {
+        handler.removeCallbacks(poll)
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
+        if (::webView.isInitialized) {
+            webView.removeJavascriptInterface("VideoCapture")
+            webView.destroy()
+        }
+        super.onDestroy()
+    }
+
+    companion object {
+        private const val USER_AGENT =
+            "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 Chrome/124.0.0.0 Mobile Safari/537.36"
+    }
+}

@@ -176,10 +176,11 @@ object VideoEnhanceExporter {
                     }
                 }
             }
+            checkCancelled()
+            return Uri.fromFile(destination)
         } catch (error: Exception) {
             destination.delete()
             throw error
         }
-        return Uri.fromFile(destination)
     }
 }

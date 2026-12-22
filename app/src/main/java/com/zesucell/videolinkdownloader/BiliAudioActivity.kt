@@ -15,6 +15,7 @@ import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import org.json.JSONObject
@@ -35,10 +36,12 @@ class BiliAudioActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val scroll = ScrollView(this).apply { isFillViewport = true }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(28, 36, 28, 28)
         }
+        scroll.addView(root)
         root.addView(TextView(this).apply {
             text = "B站音频提取器"
             textSize = 26f
@@ -111,7 +114,7 @@ class BiliAudioActivity : Activity() {
             setPadding(0, 18, 0, 0)
         }
         root.addView(status)
-        setContentView(root)
+        setContentView(scroll)
     }
 
     private fun matchWidth() = LinearLayout.LayoutParams(

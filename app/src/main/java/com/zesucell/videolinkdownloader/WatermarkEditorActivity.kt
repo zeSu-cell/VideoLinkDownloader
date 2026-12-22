@@ -93,7 +93,7 @@ class WatermarkEditorActivity : Activity() {
                 val previewHeight = (previewWidth / aspect).toInt()
                 preview.layoutParams = LinearLayout.LayoutParams(
                     previewWidth, previewHeight
-                ).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = 8; bottomMargin = 8 }
+                ).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(8); bottomMargin = dp(8) }
             }
             video.start()
             info.text = "视频已载入。拖动矩形移动，拖动右下角圆点调整大小。"
@@ -107,6 +107,9 @@ class WatermarkEditorActivity : Activity() {
         regionButtons.addView(toolButton("＋ 添加区域") {
             overlay.addRegion()
             info.text = "已添加遮挡区域。拖动矩形调整位置。"
+        }, weightParams())
+        regionButtons.addView(toolButton("播放 / 暂停") {
+            if (video.isPlaying) video.pause() else video.start()
         }, weightParams())
         regionButtons.addView(toolButton("删除选中") {
             if (overlay.removeSelected()) info.text = "已删除选中区域。"
@@ -169,6 +172,8 @@ class WatermarkEditorActivity : Activity() {
             })
         setContentView(root)
     }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private fun weightParams() = LinearLayout.LayoutParams(0, 46, 1f).apply {
         marginEnd = 6

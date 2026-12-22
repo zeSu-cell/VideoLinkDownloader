@@ -169,39 +169,47 @@ class MainActivity : Activity() {
             }
             pair.forEachIndexed { index, item ->
                 val card = LinearLayout(this).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                    background = GlassUi.surface(this@MainActivity, 20, true)
-                    setPadding(dp(11), dp(12), dp(8), dp(12))
-                    elevation = dp(6).toFloat()
-                    minimumHeight = dp(78)
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER
+                    background = GlassUi.surface(this@MainActivity, 22, true)
+                    setPadding(dp(9), dp(12), dp(9), dp(11))
+                    elevation = dp(7).toFloat()
+                    minimumHeight = dp(104)
                     isClickable = true
                     isFocusable = true
                     foreground = RippleDrawable(ColorStateList.valueOf(Color.argb(34, 67, 132, 210)), null,
-                        GradientDrawable().apply { cornerRadius = dp(20).toFloat() })
+                        GradientDrawable().apply { cornerRadius = dp(22).toFloat() })
                     setOnClickListener { item.action() }
                 }
                 val icon = text(item.icon, if (item.icon.length > 1) 16f else 24f, item.tint, true).apply {
                     gravity = Gravity.CENTER
                     background = GradientDrawable().apply {
                         shape = GradientDrawable.OVAL
-                        setColor(Color.argb(40, Color.red(item.tint), Color.green(item.tint), Color.blue(item.tint)))
-                        setStroke(dp(1), Color.argb(55, Color.red(item.tint), Color.green(item.tint), Color.blue(item.tint)))
+                        setColor(Color.argb(43, Color.red(item.tint), Color.green(item.tint), Color.blue(item.tint)))
+                        setStroke(dp(1), Color.argb(65, Color.red(item.tint), Color.green(item.tint), Color.blue(item.tint)))
                     }
                 }
-                card.addView(icon, LinearLayout.LayoutParams(dp(43), dp(43)).apply { marginEnd = dp(9) })
-                val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-                labels.addView(text(item.title, 14f, white, true), params())
-                labels.addView(text(item.description, 10f, muted).apply {
+                card.addView(icon, LinearLayout.LayoutParams(dp(43), dp(43)).apply { bottomMargin = dp(7) })
+                val labels = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER
+                }
+                labels.addView(text(item.title, 14f, white, true).apply {
+                    gravity = Gravity.CENTER
+                    textAlignment = View.TEXT_ALIGNMENT_CENTER
+                }, params())
+                labels.addView(text(item.description, 10.5f, muted).apply {
+                    gravity = Gravity.CENTER
+                    textAlignment = View.TEXT_ALIGNMENT_CENTER
                     maxLines = 1
                     setPadding(0, dp(4), 0, 0)
                 }, params())
-                card.addView(labels, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-                row.addView(card, LinearLayout.LayoutParams(0, dp(82), 1f).apply {
+                card.addView(labels, params())
+                row.addView(card, LinearLayout.LayoutParams(0, dp(108), 1f).apply {
                     if (index == 0) marginEnd = dp(8) else marginStart = dp(8)
                 })
             }
-            if (pair.size == 1) row.addView(View(this), LinearLayout.LayoutParams(0, dp(82), 1f).apply { marginStart = dp(8) })
+            if (pair.size == 1) row.addView(View(this), LinearLayout.LayoutParams(0, dp(108), 1f).apply { marginStart = dp(8) })
             root.addView(row, params().apply { bottomMargin = dp(9) })
         }
 

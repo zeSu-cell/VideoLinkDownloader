@@ -71,14 +71,23 @@ object VideoEnhanceExporter {
                     main.post { callback.onProgress(-1) }
                     publishExecutor.execute {
                         try {
-                            val saved = publish(app, output)
+                            if (cancelRequested) throw ExportCancelledException()
+                            val saved = publish(app, output) {
+                                if (cancelRequested) throw ExportCancelledException()
+                            }
+                            if (cancelRequested) {
+                                app.contentResolver.delete(saved, null, null)
+                                throw ExportCancelledException()
+                            }
                             output.delete()
                             busy.set(false)
                             main.post { callback.onProgress(100); callback.onCompleted(saved) }
                         } catch (error: Exception) {
                             output.delete()
                             busy.set(false)
-                            main.post { callback.onError(error.message ?: "保存增强视频失败。") }
+                            main.post {
+                                callback.onError(if (error is ExportCancelledException) "已取消视频增强。" else error.message ?: "保存增强视频失败。")
+                            }
                         }
                     }
                 }
@@ -112,7 +121,9 @@ object VideoEnhanceExporter {
         }
     }
 
-    private fun publish(context: Context, source: File): Uri {
+    private class ExportCancelledException : Exception()
+
+    private fun publish(context: Context, source: File, checkCancelled: () -> Unit): Uri {
         if (!source.isFile || source.length() <= 0L) {
             throw IllegalStateException("增强视频文件为空或不存在，未保存到相册。")
         }
@@ -128,8 +139,17 @@ object VideoEnhanceExporter {
             val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
                 ?: throw IllegalStateException("无法在媒体库创建增强视频。")
             try {
-                resolver.openOutputStream(uri)?.use { out -> source.inputStream().use { it.copyTo(out) } }
-                    ?: throw IllegalStateException("无法写入增强视频。")
+                resolver.openOutputStream(uri)?.use { out ->
+                    source.inputStream().use { input ->
+                        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                        while (true) {
+                            checkCancelled()
+                            val read = input.read(buffer)
+                            if (read < 0) break
+                            out.write(buffer, 0, read)
+                        }
+                    }
+                } ?: throw IllegalStateException("无法写入增强视频。")
                 resolver.update(uri, ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }, null, null)
                 return uri
             } catch (error: Exception) { resolver.delete(uri, null, null); throw error }
@@ -138,7 +158,22 @@ object VideoEnhanceExporter {
             ?: throw IllegalStateException("无法访问应用视频目录。")
         if (!directory.exists() && !directory.mkdirs()) throw IllegalStateException("无法创建视频目录。")
         val destination = File(directory, name)
-        source.copyTo(destination, overwrite = false)
+        try {
+            source.inputStream().use { input ->
+                destination.outputStream().use { out ->
+                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                    while (true) {
+                        checkCancelled()
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        out.write(buffer, 0, read)
+                    }
+                }
+            }
+        } catch (error: Exception) {
+            destination.delete()
+            throw error
+        }
         return Uri.fromFile(destination)
     }
 }

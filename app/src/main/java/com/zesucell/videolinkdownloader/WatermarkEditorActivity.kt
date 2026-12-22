@@ -148,7 +148,8 @@ class WatermarkEditorActivity : Activity() {
                 setCancelable(false)
                 show()
             }
-            scanHandle = AutomaticWatermarkRemover.remove(this, uri,
+            scanHandle = AutomaticWatermarkRemover.remove(
+                this, uri, enhanceLevel, outputHeight, blockSizePx,
                 object : AutomaticWatermarkRemover.Callback {
                     override fun onProgress(message: String) {
                         runOnUiThread {

@@ -2,6 +2,7 @@ package com.zesucell.videolinkdownloader
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
 import android.app.DownloadManager
 import android.content.Context
 import android.content.pm.PackageManager
@@ -79,12 +80,12 @@ class MainActivity : Activity() {
             background = rounded(panel, 22)
             setPadding(dp(16), dp(16), dp(16), dp(16))
         }
-        inputPanel.addView(text("粘贴视频直链", 17f, white, true), params())
-        inputPanel.addView(text("支持可直接访问的视频文件链接；平台分享页不保证通用解析。", 12f, muted).apply {
+        inputPanel.addView(text("粘贴视频链接或分享文案", 17f, white, true), params())
+        inputPanel.addView(text("支持整段分享文案和短链接；先识别作品，再验证真实视频流。", 12f, muted).apply {
             setPadding(0, dp(5), 0, dp(12))
         }, params())
         linkInput = EditText(this).apply {
-            hint = "https://example.com/video.mp4"
+            hint = "粘贴抖音分享内容或视频链接"
             textSize = 13f
             setSingleLine(true)
             setTextColor(white)
@@ -158,9 +159,8 @@ class MainActivity : Activity() {
 
     private fun startDirectDownload() {
         val raw = linkInput.text.toString().trim()
-        val uri = try { Uri.parse(raw) } catch (_: Exception) { null }
-        if (uri == null || uri.scheme !in listOf("http", "https") || uri.host.isNullOrBlank()) {
-            linkInput.error = "请输入有效的 http/https 视频直链"
+        if (raw.isBlank()) {
+            linkInput.error = "请粘贴视频链接或分享文案"
             return
         }
         if (android.os.Build.VERSION.SDK_INT <= 28 &&
@@ -170,24 +170,51 @@ class MainActivity : Activity() {
             requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), storagePermissionRequest)
             return
         }
-        try {
-            val request = DownloadManager.Request(uri)
-                .setTitle(URLUtil.guessFileName(raw, null, "video/mp4"))
-                .setDescription("全能视频助手下载任务")
-                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                .setAllowedOverMetered(true)
-                .setAllowedOverRoaming(false)
-                .setDestinationInExternalPublicDir(Environment.DIRECTORY_MOVIES, "VideoStudio/" + URLUtil.guessFileName(raw, null, "video.mp4"))
-            val manager = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-            manager.enqueue(request)
-            hideKeyboard()
-            Toast.makeText(this, "下载任务已加入系统下载队列", Toast.LENGTH_LONG).show()
-            statusText.text = "已提交下载。若链接返回的是网页而非视频文件，下载结果可能无法播放。"
-        } catch (e: Exception) {
-            Toast.makeText(this, "无法创建下载任务：${e.message}", Toast.LENGTH_LONG).show()
-        }
-    }
 
+        statusText.text = "正在识别分享链接并验证视频资源……"
+        Thread {
+            try {
+                val resolved = ShareLinkResolver.resolve(raw)
+                runOnUiThread {
+                    val displayTitle = resolved.title.ifBlank { "已验证的视频文件" }
+                    AlertDialog.Builder(this)
+                        .setTitle("已识别视频")
+                        .setMessage("$displayTitle\n\n确认下载这个视频吗？")
+                        .setNegativeButton("取消", null)
+                        .setPositiveButton("确认下载") { _, _ ->
+                            try {
+                                val fileName = "VideoStudio/" + URLUtil.guessFileName(
+                                    resolved.url, null, "video/mp4"
+                                ).substringAfterLast('/')
+                                val request = DownloadManager.Request(Uri.parse(resolved.url))
+                                    .setTitle(displayTitle)
+                                    .setDescription("全能视频助手 · 已验证视频资源")
+                                    .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                                    .setAllowedOverMetered(true)
+                                    .setAllowedOverRoaming(false)
+                                    .addRequestHeader("User-Agent", "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 Chrome/124.0.0.0 Mobile Safari/537.36")
+                                    .addRequestHeader("Referer", resolved.pageUrl)
+                                    .setDestinationInExternalPublicDir(Environment.DIRECTORY_MOVIES, fileName)
+                                val manager = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+                                manager.enqueue(request)
+                                hideKeyboard()
+                                statusText.text = "已确认：$displayTitle"
+                                Toast.makeText(this, "视频下载任务已加入队列", Toast.LENGTH_LONG).show()
+                            } catch (e: Exception) {
+                                statusText.text = "创建下载任务失败：${e.message}"
+                                Toast.makeText(this, "下载失败：${e.message}", Toast.LENGTH_LONG).show()
+                            }
+                        }
+                        .show()
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    statusText.text = "识别失败：${e.message}"
+                    Toast.makeText(this, "未能识别真实视频：${e.message}", Toast.LENGTH_LONG).show()
+                }
+            }
+        }.start()
+    }
 
     @Deprecated("Deprecated in Android API")
     override fun onRequestPermissionsResult(

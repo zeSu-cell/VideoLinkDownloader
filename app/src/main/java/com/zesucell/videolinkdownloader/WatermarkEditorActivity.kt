@@ -31,6 +31,7 @@ class WatermarkEditorActivity : Activity() {
     private var effectMode = 0
     private var blockSizePx = 18f
     private var enhanceLevel = 1
+    private var outputHeight = 0
     private var scanHandle: LocalTextScanner.ScanHandle? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -194,7 +195,29 @@ class WatermarkEditorActivity : Activity() {
         }
         root.addView(enhanceButton, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 44).apply { topMargin = 6 })
         root.addView(TextView(this).apply {
-            text = "本地增强：细节锐化 + 对比度 / 色彩微调。不会凭空恢复丢失细节；当前版本保持原视频分辨率。"
+            text = "本地增强：细节锐化 + 对比度 / 色彩微调。不会凭空恢复丢失细节。"
+            textSize = 11f
+            setTextColor(Color.LTGRAY)
+            setPadding(0, 5, 0, 8)
+        })
+        lateinit var resolutionButton: Button
+        resolutionButton = toolButton("输出尺寸：保持原分辨率") {
+            outputHeight = when (outputHeight) {
+                0 -> 720
+                720 -> 1080
+                1080 -> 1440
+                else -> 0
+            }
+            resolutionButton.text = when (outputHeight) {
+                0 -> "输出尺寸：保持原分辨率"
+                else -> "输出尺寸：${outputHeight}P（普通缩放）"
+            }
+            info.text = if (outputHeight == 0) "将保持原视频分辨率。" else
+                "输出高度设置为 ${outputHeight}P。此为 Media3 尺寸缩放，不等同于 AI 超分辨率。"
+        }
+        root.addView(resolutionButton, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 44).apply { topMargin = 6 })
+        root.addView(TextView(this).apply {
+            text = "尺寸缩放不会凭空生成真实细节。AI 超分模型正在评估适合 Android 本地运行的集成方案。"
             textSize = 11f
             setTextColor(Color.LTGRAY)
             setPadding(0, 5, 0, 8)
@@ -208,7 +231,7 @@ class WatermarkEditorActivity : Activity() {
             video.pause()
             info.text = "正在本地 GPU 处理并导出…请保持应用打开。"
             WatermarkExporter.export(
-                this, uri, regions, effectMode, blockSizePx, enhanceLevel,
+                this, uri, regions, effectMode, blockSizePx, enhanceLevel, outputHeight,
                 object : WatermarkExporter.Callback {
                     override fun onCompleted(output: Uri) {
                         info.text = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) "导出完成：视频已保存到 Movies/VideoStudio。" else "导出完成：视频已保存到应用专属 Movies 文件夹。"

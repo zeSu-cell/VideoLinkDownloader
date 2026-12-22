@@ -51,7 +51,13 @@ class MainActivity : Activity() {
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
     private fun rounded(color: Int, radius: Int = 20): GradientDrawable =
-        GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.argb(145,255,255,255),Color.argb(92,246,249,255))).apply { cornerRadius=dp(radius).toFloat(); setStroke(dp(1),Color.argb(175,255,255,255)) }
+        GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(Color.argb(198, 255, 255, 255), Color.argb(158, 239, 247, 255), Color.argb(180, 255, 255, 255))
+        ).apply {
+            cornerRadius = dp(radius).toFloat()
+            setStroke(dp(1), Color.argb(220, 255, 255, 255))
+        }
 
     private fun text(value: String, size: Float, color: Int = white, bold: Boolean = false): TextView =
         TextView(this).apply {
@@ -510,8 +516,10 @@ class MainActivity : Activity() {
                 } else ""
                 val card = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
-                    background = rounded(panel, 14)
-                    setPadding(dp(14), dp(12), dp(14), dp(12))
+                    background = GlassUi.surface(this@MainActivity, 18)
+                    setPadding(dp(16), dp(14), dp(16), dp(14))
+                    elevation = dp(5).toFloat()
+                    minimumHeight = dp(76)
                 }
                 card.addView(text(title, 14f, white, true), params())
                 card.addView(text("$statusLabel$progress · ${sizeLabel(done)} / ${sizeLabel(total)}", 12f, muted)
@@ -561,8 +569,26 @@ class MainActivity : Activity() {
                 root.addView(card, params().apply { bottomMargin = dp(8) })
             }
         }
-        if (count == 0) root.addView(text("暂时没有下载任务。", 14f, muted)
-            .apply { setPadding(0, dp(20), 0, dp(20)) }, params())
+        if (count == 0) {
+            val emptyState = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                background = GlassUi.surface(this@MainActivity, 20)
+                setPadding(dp(20), dp(26), dp(20), dp(26))
+                elevation = dp(4).toFloat()
+            }
+            emptyState.addView(text("↓", 34f, Color.rgb(92, 145, 207), true).apply {
+                gravity = Gravity.CENTER
+            }, params())
+            emptyState.addView(text("暂时没有下载任务", 16f, white, true).apply {
+                gravity = Gravity.CENTER
+                setPadding(0, dp(8), 0, dp(4))
+            }, params())
+            emptyState.addView(text("粘贴视频链接并解析后，下载记录会显示在这里。", 12f, muted).apply {
+                gravity = Gravity.CENTER
+            }, params())
+            root.addView(emptyState, params().apply { topMargin = dp(8); bottomMargin = dp(8) })
+        }
         root.addView(actionButton("诊断与反馈 · 查看错误 / 导出报告").apply {
             setOnClickListener { startActivity(Intent(this@MainActivity, DiagnosticActivity::class.java)) }
         }, params().apply { topMargin = dp(12); bottomMargin = dp(8) })

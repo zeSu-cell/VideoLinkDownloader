@@ -92,6 +92,7 @@ object WatermarkExporter {
                         exportResult: ExportResult
                     ) {
                         stopProgress()
+                        mainHandler.post { callback.onProgress(-1) }
                         publishExecutor.execute {
                             try {
                                 val savedUri = publishOutput(appContext, tempOutput)

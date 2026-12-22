@@ -66,11 +66,10 @@ class MainActivity : Activity() {
         val scroll = ScrollView(this).apply { background = GlassUi.page(this@MainActivity); isFillViewport = true }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(22), dp(28), dp(22), dp(28))
+            setPadding(dp(22), dp(18), dp(22), dp(28))
         }
         scroll.addView(root)
 
-        root.addView(text("VIDEO STUDIO  ✦", 12f, Color.rgb(103, 123, 190), true), params())
         root.addView(text("全能视频助手", 30f, white, true).apply { setPadding(0, dp(8), 0, dp(4)) }, params())
         root.addView(text("下载 · 音频 · AI 视频处理", 14f, muted), params())
         root.addView(space(22), params(height = dp(22)))

@@ -717,7 +717,7 @@ class MainActivity : Activity() {
                 if (progressPercent >= 0 && status != DownloadManager.STATUS_FAILED) {
                     val progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
                         max = 100
-                        progress = progressPercent
+                        this.progress = progressPercent
                         progressTintList = ColorStateList.valueOf(stateColor)
                         progressBackgroundTintList = ColorStateList.valueOf(Color.argb(48, 104, 130, 165))
                     }

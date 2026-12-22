@@ -322,7 +322,8 @@ class MainActivity : Activity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == pickVideoRequest && resultCode == RESULT_OK) {
             val uri = data?.data ?: return
-            try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }\n            startActivity(Intent(this, WatermarkEditorActivity::class.java).apply { data = uri; addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) })
+            try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
+            startActivity(Intent(this, WatermarkEditorActivity::class.java).apply { data = uri; addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) })
         }
     }
 }

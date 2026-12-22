@@ -38,6 +38,7 @@ class BrowserExtractActivity : Activity() {
     private var selectedHlsUrl: String? = null
     private var selectedHlsHeaders: Map<String, String> = emptyMap()
     private var selectedDashUrl: String? = null
+    private var selectedDashHeaders: Map<String, String> = emptyMap()
     private var selectedMediaMime: String = "video/mp4"
     private var selectedRequestHeaders: Map<String, String> = emptyMap()
     private val validatingUrls = ConcurrentHashMap.newKeySet<String>()
@@ -302,10 +303,25 @@ class BrowserExtractActivity : Activity() {
             return
         }
         if (candidatePath.endsWith(".mpd")) {
-            runOnUiThread {
-                if (!isFinishing && !isDestroyed) {
+            handler.post {
+                if (!isFinishing && !isDestroyed && ::webView.isInitialized) {
+                    val userAgent = observedHeaders.entries.firstOrNull { it.key.equals("User-Agent", true) }?.value
+                        ?: webView.settings.userAgentString.ifBlank { USER_AGENT }
+                    val referer = observedHeaders.entries.firstOrNull { it.key.equals("Referer", true) }?.value
+                        ?: webView.url.orEmpty()
+                    val cookie = observedHeaders.entries.firstOrNull { it.key.equals("Cookie", true) }?.value
+                        ?: CookieManager.getInstance().getCookie(value)
                     selectedDashUrl = value
-                    status.text = "检测到 DASH（MPD）视频流。已识别，下载与音视频轨合并功能仍在开发中。"
+                    selectedDashHeaders = buildMap {
+                        put("User-Agent", userAgent)
+                        if (referer.isNotBlank()) put("Referer", referer)
+                        if (!cookie.isNullOrBlank()) put("Cookie", cookie)
+                        observedHeaders.forEach { (key, headerValue) ->
+                            if (key.equals("Accept", true) || key.equals("Accept-Language", true) || key.equals("Origin", true)) put(key, headerValue)
+                        }
+                    }
+                    status.text = "已识别 DASH（MPD）视频流并保存网页请求信息；当前版本尚未支持 DASH 音视频轨合并下载。"
+                    Diagnostics.record(this, "动态识别", "已捕获 DASH 播放列表", "已保存请求头字段；暂不提供下载，避免生成缺少音轨的文件")
                 }
             }
             return

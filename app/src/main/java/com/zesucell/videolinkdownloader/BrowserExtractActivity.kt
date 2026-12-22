@@ -22,6 +22,7 @@ import android.widget.Toast
 import android.os.Environment
 import org.json.JSONArray
 import java.net.URL
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Interactive fallback for platforms whose playable URL is injected after page load.
@@ -32,6 +33,7 @@ class BrowserExtractActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var downloadButton: Button
     private var selectedMediaUrl: String? = null
+    private val validatingUrls = ConcurrentHashMap.newKeySet<String>()
     private val handler = Handler(Looper.getMainLooper())
     private val poll = object : Runnable {
         override fun run() {
@@ -67,8 +69,12 @@ class BrowserExtractActivity : Activity() {
             webChromeClient = WebChromeClient()
             webViewClient = object : WebViewClient() {
                 override fun onPageFinished(view: WebView?, url: String?) {
-                    status.text = "页面已加载。若没有自动识别，请点击播放视频，或先登录后再检测。"
+                    status.text = "页面已加载。请点击播放视频，应用会同时检测播放器和网络媒体请求。"
                     scanPage()
+                }
+
+                override fun onLoadResource(view: WebView?, url: String?) {
+                    if (!url.isNullOrBlank()) observeCandidate(url)
                 }
             }
         }
@@ -154,27 +160,83 @@ class BrowserExtractActivity : Activity() {
         fun onCandidates(json: String) {
             try {
                 val array = JSONArray(json)
-                val found = (0 until array.length()).mapNotNull { array.optString(it) }
-                    .filter { it.startsWith("https://") || it.startsWith("http://") }
-                    .filter { isProgressiveVideoUrl(it) }
-                    .distinct()
-                    .sortedByDescending {
-                        when {
-                            Uri.parse(it).lastPathSegment.orEmpty().substringBefore('?')
-                                .endsWith(".mp4", true) -> 3
-                            it.contains("mime_type=video", true) -> 2
-                            it.contains("playwm", true) || it.contains("tos-cn-ve", true) -> 1
-                            else -> 0
-                        }
+                for (i in 0 until array.length()) {
+                    val candidate = array.optString(i)
+                    if (candidate.startsWith("https://") || candidate.startsWith("http://")) {
+                        observeCandidate(candidate)
                     }
-                    .firstOrNull() ?: return
-                runOnUiThread {
-                    selectedMediaUrl = found
-                    downloadButton.isEnabled = true
-                    status.text = "已发现媒体资源：${found.substringBefore('?').takeLast(70)}"
                 }
             } catch (_: Exception) { }
         }
+    }
+
+    /** Validate WebView player requests before offering them as downloadable files. */
+    private fun observeCandidate(raw: String) {
+        val value = raw.trim()
+        if (!isPotentialVideoRequest(value) || !validatingUrls.add(value)) return
+        Thread {
+            try {
+                val connection = (URL(value).openConnection() as java.net.HttpURLConnection).apply {
+                    instanceFollowRedirects = true
+                    connectTimeout = 7000
+                    readTimeout = 9000
+                    requestMethod = "GET"
+                    setRequestProperty("Range", "bytes=0-15")
+                    setRequestProperty("User-Agent", webView.settings.userAgentString.ifBlank { USER_AGENT })
+                    webView.url?.let { setRequestProperty("Referer", it) }
+                    CookieManager.getInstance().getCookie(value)?.let {
+                        if (it.isNotBlank()) setRequestProperty("Cookie", it)
+                    }
+                }
+                try {
+                    val code = connection.responseCode
+                    if (code !in 200..299 && code != 206) return@Thread
+                    val mime = connection.contentType.orEmpty().substringBefore(';').trim().lowercase()
+                    val path = Uri.parse(connection.url.toString()).lastPathSegment.orEmpty().lowercase()
+                    if (path.endsWith(".m3u8") || path.endsWith(".mpd") ||
+                        path.endsWith(".ts") || path.endsWith(".m4s") ||
+                        mime.contains("mpegurl") || mime.contains("dash+xml") ||
+                        mime == "video/mp2t" || mime == "video/iso.segment") return@Thread
+                    val bytes = connection.inputStream.use { input ->
+                        val buffer = ByteArray(16)
+                        val count = input.read(buffer)
+                        if (count > 0) buffer.copyOf(count) else byteArrayOf()
+                    }
+                    val isMp4 = bytes.size >= 8 &&
+                        String(bytes, 4, 4, Charsets.US_ASCII) == "ftyp"
+                    if (mime == "video/mp4" || mime.startsWith("video/") || isMp4) {
+                        val finalUrl = connection.url.toString()
+                        runOnUiThread {
+                            selectedMediaUrl = finalUrl
+                            downloadButton.isEnabled = true
+                            status.text = "已验证视频流，可以下载。"
+                        }
+                    }
+                } finally {
+                    connection.disconnect()
+                }
+            } catch (_: Exception) {
+                // Candidate may be expired, login-protected, or blocked by the platform.
+            } finally {
+                validatingUrls.remove(value)
+            }
+        }.start()
+    }
+
+    private fun isPotentialVideoRequest(value: String): Boolean {
+        val uri = runCatching { Uri.parse(value) }.getOrNull() ?: return false
+        if (uri.scheme !in listOf("http", "https")) return false
+        val path = uri.path.orEmpty().lowercase()
+        val query = uri.encodedQuery.orEmpty().lowercase()
+        val host = uri.host.orEmpty().lowercase()
+        if (path.endsWith(".js") || path.endsWith(".css") || path.endsWith(".png") ||
+            path.endsWith(".jpg") || path.endsWith(".webp") || path.endsWith(".svg") ||
+            path.endsWith(".m3u8") || path.endsWith(".mpd") || path.endsWith(".ts") ||
+            path.endsWith(".m4s")) return false
+        return path.endsWith(".mp4") || query.contains("mime_type=video") ||
+            query.contains("video_id=") || query.contains("play_addr") ||
+            path.contains("/video/") || host.contains("tos-cn-ve") ||
+            host.contains("douyinvod") || host.contains("bytecdn")
     }
 
     /**

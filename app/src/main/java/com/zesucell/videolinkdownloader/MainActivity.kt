@@ -26,6 +26,7 @@ import android.webkit.CookieManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
@@ -557,10 +558,17 @@ class MainActivity : Activity() {
                     return String.format(java.util.Locale.getDefault(), "%.2f GB", mb / 1024.0)
                 }
                 // Convert before multiplying so very large downloads cannot overflow Long.
-                val progress = if (total > 0L) {
-                    val percent = ((done.toDouble() / total.toDouble()) * 100.0).toInt().coerceIn(0, 100)
-                    " · $percent%"
-                } else ""
+                val progressPercent = if (total > 0L) {
+                    ((done.toDouble() / total.toDouble()) * 100.0).toInt().coerceIn(0, 100)
+                } else -1
+                val progress = if (progressPercent >= 0) " · $progressPercent%" else ""
+                val stateColor = when (status) {
+                    DownloadManager.STATUS_RUNNING -> Color.rgb(45, 139, 211)
+                    DownloadManager.STATUS_SUCCESSFUL -> Color.rgb(37, 157, 112)
+                    DownloadManager.STATUS_FAILED -> Color.rgb(195, 70, 70)
+                    DownloadManager.STATUS_PAUSED -> Color.rgb(207, 139, 45)
+                    else -> Color.rgb(104, 119, 143)
+                }
                 val card = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
                     background = GlassUi.surface(this@MainActivity, 18)
@@ -569,8 +577,19 @@ class MainActivity : Activity() {
                     minimumHeight = dp(76)
                 }
                 card.addView(text(title, 14f, white, true), params())
-                card.addView(text("$statusLabel$progress · ${sizeLabel(done)} / ${sizeLabel(total)}", 12f, muted)
+                card.addView(text("$statusLabel$progress · ${sizeLabel(done)} / ${sizeLabel(total)}", 12f, stateColor, true)
                     .apply { setPadding(0, dp(5), 0, dp(8)) }, params())
+                if (progressPercent >= 0 && status != DownloadManager.STATUS_FAILED) {
+                    val progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+                        max = 100
+                        progress = progressPercent
+                        progressTintList = ColorStateList.valueOf(stateColor)
+                        progressBackgroundTintList = ColorStateList.valueOf(Color.argb(48, 104, 130, 165))
+                    }
+                    card.addView(progressBar, LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, dp(5)
+                    ).apply { bottomMargin = dp(10) })
+                }
                 if (reasonLabel.isNotBlank()) {
                     card.addView(text(reasonLabel, 12f, if (status == DownloadManager.STATUS_FAILED) Color.rgb(190, 65, 65) else muted)
                         .apply { setPadding(0, 0, 0, dp(8)) }, params())

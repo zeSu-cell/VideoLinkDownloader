@@ -261,10 +261,12 @@ class MainActivity : Activity() {
         cursor?.use {
             while (it.moveToNext()) {
                 count++
+                val idIndex = it.getColumnIndex(DownloadManager.COLUMN_ID)
                 val titleIndex = it.getColumnIndex(DownloadManager.COLUMN_TITLE)
                 val statusIndex = it.getColumnIndex(DownloadManager.COLUMN_STATUS)
                 val doneIndex = it.getColumnIndex(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)
                 val totalIndex = it.getColumnIndex(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)
+                val id = if (idIndex >= 0) it.getLong(idIndex) else -1L
                 val title = if (titleIndex >= 0) it.getString(titleIndex) ?: "下载文件" else "下载文件"
                 val status = if (statusIndex >= 0) it.getInt(statusIndex) else -1
                 val done = if (doneIndex >= 0) it.getLong(doneIndex) else 0L
@@ -277,12 +279,54 @@ class MainActivity : Activity() {
                     DownloadManager.STATUS_FAILED -> "失败"
                     else -> "状态未知"
                 }
+                fun sizeLabel(bytes: Long): String {
+                    if (bytes < 0L) return "未知"
+                    if (bytes < 1024L) return "$bytes B"
+                    val kb = bytes / 1024.0
+                    if (kb < 1024.0) return String.format(java.util.Locale.getDefault(), "%.1f KB", kb)
+                    return String.format(java.util.Locale.getDefault(), "%.1f MB", kb / 1024.0)
+                }
                 val progress = if (total > 0) " · " + (done * 100 / total).coerceIn(0, 100) + "%" else ""
-                root.addView(text(title + "\n" + statusLabel + progress, 14f, white)
-                    .apply {
-                        background = rounded(panel, 14)
-                        setPadding(dp(14), dp(12), dp(14), dp(12))
-                    }, params().apply { bottomMargin = dp(8) })
+                val card = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    background = rounded(panel, 14)
+                    setPadding(dp(14), dp(12), dp(14), dp(12))
+                }
+                card.addView(text(title, 14f, white, true), params())
+                card.addView(text("$statusLabel$progress · ${sizeLabel(done)} / ${sizeLabel(total)}", 12f, muted)
+                    .apply { setPadding(0, dp(5), 0, dp(8)) }, params())
+                val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                if (status == DownloadManager.STATUS_SUCCESSFUL && id >= 0L) {
+                    actions.addView(actionButton("打开文件").apply {
+                        setOnClickListener {
+                            val fileUri = manager.getUriForDownloadedFile(id)
+                            if (fileUri == null) {
+                                Toast.makeText(this@MainActivity, "找不到已下载文件", Toast.LENGTH_SHORT).show()
+                            } else {
+                                val mime = manager.getMimeTypeForDownloadedFile(id) ?: "*/*"
+                                try {
+                                    startActivity(Intent(Intent.ACTION_VIEW).apply {
+                                        setDataAndType(fileUri, mime)
+                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    })
+                                } catch (_: Exception) {
+                                    Toast.makeText(this@MainActivity, "手机没有可打开此文件的应用", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        }
+                    }, LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginEnd = dp(6) })
+                }
+                if (status == DownloadManager.STATUS_PENDING || status == DownloadManager.STATUS_RUNNING ||
+                    status == DownloadManager.STATUS_PAUSED || status == DownloadManager.STATUS_FAILED) {
+                    actions.addView(actionButton(if (status == DownloadManager.STATUS_FAILED) "移除任务" else "取消下载").apply {
+                        setOnClickListener {
+                            if (id >= 0L) manager.remove(id)
+                            showTasks()
+                        }
+                    }, LinearLayout.LayoutParams(0, dp(42), 1f))
+                }
+                if (actions.childCount > 0) card.addView(actions, params())
+                root.addView(card, params().apply { bottomMargin = dp(8) })
             }
         }
         if (count == 0) root.addView(text("暂时没有下载任务。", 14f, muted)

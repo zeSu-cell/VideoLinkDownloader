@@ -67,9 +67,16 @@ object HlsStreamDownloader {
         require(playlist.startsWith("#EXTM3U")) { "返回内容不是有效的 HLS 播放列表" }
         require(playlist.contains("#EXT-X-ENDLIST")) { "检测到直播流；当前版本先支持已结束的点播视频" }
         require(!playlist.contains("#EXT-X-BYTERANGE")) { "该播放列表使用字节范围分段，当前版本暂不支持" }
-        val keyLine = playlist.lines().firstOrNull { it.trim().startsWith("#EXT-X-KEY") }
-        if (keyLine != null && !keyLine.contains("METHOD=NONE")) {
-            error("该视频流带有加密或 DRM 保护，当前版本不会尝试绕过")
+        // Inspect every key declaration: checking only the first one can miss a
+        // later encrypted period in playlists that rotate keys.
+        val keyLines = playlist.lines().map { it.trim() }.filter {
+            it.startsWith("#EXT-X-KEY:") || it.startsWith("#EXT-X-SESSION-KEY:")
+        }
+        val protectedKey = keyLines.firstOrNull { line ->
+            !Regex("METHOD=NONE(?:,|$)").containsMatchIn(line)
+        }
+        if (protectedKey != null) {
+            error("该视频流包含加密密钥声明（" + protectedKey.substringBefore(',') + "），当前版本不会尝试绕过加密或 DRM 保护")
         }
 
         val initLine = playlist.lines().firstOrNull { it.trim().startsWith("#EXT-X-MAP:") }

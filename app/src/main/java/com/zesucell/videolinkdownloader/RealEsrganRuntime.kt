@@ -90,9 +90,10 @@ object RealEsrganRuntime {
                             throw IllegalStateException("模型下载失败：HTTP ${connection.responseCode}")
                         }
                         val total = connection.contentLengthLong
-                        temporary = File(root, "$BUNDLE_NAME.part")
+                        val tempFile = File(root, "$BUNDLE_NAME.part")
+                        temporary = tempFile
                         BufferedInputStream(connection.inputStream).use { input ->
-                            FileOutputStream(temporary).use { output ->
+                            FileOutputStream(tempFile).use { output ->
                                 val buffer = ByteArray(64 * 1024)
                                 var count: Int
                                 var downloaded = 0L
@@ -114,13 +115,13 @@ object RealEsrganRuntime {
                             }
                         }
                         checkInstallNotCancelled()
-                        if (temporary.length() < 1024 * 1024) {
-                            temporary.delete()
+                        if (tempFile.length() < 1024 * 1024) {
+                            tempFile.delete()
                             throw IllegalStateException("下载文件异常，模型包不完整")
                         }
-                        if (!temporary.renameTo(archive)) {
-                            temporary.copyTo(archive, overwrite = true)
-                            temporary.delete()
+                        if (!tempFile.renameTo(archive)) {
+                            tempFile.copyTo(archive, overwrite = true)
+                            tempFile.delete()
                         }
                         temporary = null
                     } finally {

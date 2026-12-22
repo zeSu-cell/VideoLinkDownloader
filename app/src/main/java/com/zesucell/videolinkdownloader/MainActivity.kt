@@ -169,7 +169,7 @@ class MainActivity : Activity() {
                     foreground = RippleDrawable(ColorStateList.valueOf(Color.argb(34, 67, 132, 210)), null, GradientDrawable().apply { cornerRadius = dp(18).toFloat() })
                     setOnClickListener { item.action() }
                 }
-                card.addView(ReferenceIconView(item.icon, item.tint), LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(10) })
+                card.addView(ReferenceIconView(item.icon, item.tint), LinearLayout.LayoutParams(dp(46), dp(46)).apply { marginEnd = dp(10) })
                 val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
                 labels.addView(text(item.title, 13.5f, white, true).apply { maxLines = 1 }, params())
                 labels.addView(text(item.description, 10.5f, muted).apply { maxLines = 1; setPadding(0, dp(3), 0, 0) }, params())
@@ -208,9 +208,30 @@ class MainActivity : Activity() {
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
             val d = resources.displayMetrics.density; val cx = width / 2f; val cy = height / 2f; val r = minOf(width,height) * .47f
-            p.style = Paint.Style.FILL; p.shader = android.graphics.RadialGradient(cx-r*.25f,cy-r*.3f,r*1.5f,intArrayOf(Color.argb(105,255,255,255),Color.argb(48,Color.red(tint),Color.green(tint),Color.blue(tint))),null,android.graphics.Shader.TileMode.CLAMP)
-            canvas.drawCircle(cx,cy,r,p); p.shader=null; p.color=Color.argb(90,Color.red(tint),Color.green(tint),Color.blue(tint)); p.style=Paint.Style.STROKE; p.strokeWidth=d
-            canvas.drawCircle(cx,cy,r,p); p.style=Paint.Style.FILL; p.color=Color.WHITE; val s=r*.92f
+            // Saturated, crisp reference-style icon discs with high-contrast white glyphs.
+            p.style = Paint.Style.FILL
+            val base = tint
+            val lighter = Color.rgb(
+                (Color.red(base) + (255 - Color.red(base)) * 0.18f).toInt(),
+                (Color.green(base) + (255 - Color.green(base)) * 0.18f).toInt(),
+                (Color.blue(base) + (255 - Color.blue(base)) * 0.18f).toInt()
+            )
+            val darker = Color.rgb(
+                (Color.red(base) * 0.82f).toInt(),
+                (Color.green(base) * 0.82f).toInt(),
+                (Color.blue(base) * 0.82f).toInt()
+            )
+            p.shader = android.graphics.LinearGradient(cx-r, cy-r, cx+r, cy+r,
+                intArrayOf(lighter, base, darker), null, android.graphics.Shader.TileMode.CLAMP)
+            canvas.drawCircle(cx,cy,r*.98f,p)
+            p.shader = null
+            p.color = Color.argb(95,255,255,255)
+            p.style = Paint.Style.STROKE
+            p.strokeWidth = 1.15f*d
+            canvas.drawCircle(cx,cy,r*.98f,p)
+            p.style = Paint.Style.FILL
+            p.color = Color.WHITE
+            val s = r*.92f
             when(kind){
                 "hd" -> { p.textAlign=Paint.Align.CENTER; p.textSize=15f*d; p.typeface=Typeface.DEFAULT_BOLD; canvas.drawText("HD",cx,cy+5*d,p) }
                 "play" -> canvas.drawPath(Path().apply{moveTo(cx-s*.28f,cy-s*.42f);lineTo(cx+s*.48f,cy);lineTo(cx-s*.28f,cy+s*.42f);close()},p)

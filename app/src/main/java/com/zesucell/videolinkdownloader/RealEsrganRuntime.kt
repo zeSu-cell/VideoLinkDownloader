@@ -131,10 +131,15 @@ object RealEsrganRuntime {
                 val model = staging.walkTopDown().firstOrNull {
                     it.isDirectory && it.name.startsWith("models-") &&
                         File(it, "x4.param").exists() && File(it, "x4.bin").exists()
-                } ?: staging.walkTopDown().firstOrNull {
-                    it.isDirectory && it.name.startsWith("models-") &&
-                        it.listFiles()?.any { child -> child.extension == "param" } == true
-                } ?: throw IllegalStateException("模型包中没有找到可用的 Real-ESRGAN 模型")
+                } ?: staging.walkTopDown().firstOrNull { directory ->
+                    if (!directory.isDirectory || !directory.name.startsWith("models-")) {
+                        false
+                    } else {
+                        val files = directory.listFiles().orEmpty().map { it.name }.toSet()
+                        files.any { it.endsWith(".param") } &&
+                            files.any { it.endsWith(".bin") }
+                    }
+                } ?: throw IllegalStateException("模型包中没有找到成对的 .param / .bin Real-ESRGAN 模型文件")
 
                 executable.setExecutable(true, true)
                 val finalRoot = File(root, "runtime")
@@ -208,9 +213,13 @@ object RealEsrganRuntime {
         val executable = root.walkTopDown().firstOrNull {
             it.isFile && it.name == "realsr-ncnn" && it.canExecute()
         } ?: return null
-        val model = root.walkTopDown().firstOrNull {
-            it.isDirectory && it.name.startsWith("models-") &&
-                it.listFiles()?.any { child -> child.extension == "param" } == true
+        val model = root.walkTopDown().firstOrNull { directory ->
+            if (!directory.isDirectory || !directory.name.startsWith("models-")) {
+                false
+            } else {
+                val files = directory.listFiles().orEmpty().map { it.name }.toSet()
+                files.any { it.endsWith(".param") } && files.any { it.endsWith(".bin") }
+            }
         } ?: return null
         return RuntimeFiles(executable, model)
     }

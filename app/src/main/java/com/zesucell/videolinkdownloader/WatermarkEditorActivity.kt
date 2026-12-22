@@ -165,8 +165,14 @@ class WatermarkEditorActivity : Activity() {
                             if (!isFinishing) {
                                 progress.setMessage(message)
                                 val percent = message.substringAfterLast("：").substringBefore("%").toIntOrNull()
-                                if (percent != null) progress.progress = percent.coerceIn(0, 100)
-                                else progress.isIndeterminate = true
+                                if (percent != null && percent >= 0) {
+                                    progress.isIndeterminate = false
+                                    progress.progress = percent.coerceIn(0, 100)
+                                } else {
+                                    progress.isIndeterminate = true
+                                    progress.setCancelable(false)
+                                    progress.setMessage("视频编码完成，正在保存到相册…")
+                                }
                             }
                             info.text = message
                         }

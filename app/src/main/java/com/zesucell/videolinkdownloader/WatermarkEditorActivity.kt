@@ -28,7 +28,7 @@ class WatermarkEditorActivity : Activity() {
     private lateinit var info: TextView
     private lateinit var opacityLabel: TextView
     private var opacity = 100
-    private var scanHandle: LocalTextScanner.ScanHandle? = null\n    private var scanHandle: LocalTextScanner.ScanHandle? = null
+    private var scanHandle: LocalTextScanner.ScanHandle? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -211,7 +211,13 @@ class WatermarkEditorActivity : Activity() {
         setOnClickListener { action() }
     }
 
-    override fun onDestroy() {\n        scanHandle?.cancel()\n        scanHandle = null\n        super.onDestroy()\n    }\n\n    override fun onDestroy() {
+    override fun onDestroy() {
+        scanHandle?.cancel()
+        scanHandle = null
+        super.onDestroy()
+    }
+
+    override fun onDestroy() {
         scanHandle?.cancel()
         scanHandle = null
         super.onDestroy()

@@ -42,10 +42,14 @@ class BrowserExtractActivity : Activity() {
     private var selectedMediaMime: String = "video/mp4"
     private var selectedRequestHeaders: Map<String, String> = emptyMap()
     private val validatingUrls = ConcurrentHashMap.newKeySet<String>()
+    // Cache successful candidates to avoid repeated probing during page polling.
+    private val validatedUrls = ConcurrentHashMap.newKeySet<String>()
+    private var activeDownloadId: Long? = null
     private val handler = Handler(Looper.getMainLooper())
     private val poll = object : Runnable {
         override fun run() {
             if (::webView.isInitialized) scanPage()
+            checkDownloadStatus()
             handler.postDelayed(this, 1800)
         }
     }
@@ -333,7 +337,7 @@ class BrowserExtractActivity : Activity() {
             }
             return
         }
-        if (!isPotentialVideoRequest(value) || !validatingUrls.add(value)) return
+        if (!isPotentialVideoRequest(value) || validatedUrls.contains(value) || !validatingUrls.add(value)) return
 
         // JavaScriptInterface callbacks may arrive on a WebView bridge thread. Capture
         // WebView state only on the main thread, then perform all network I/O off-thread.
@@ -394,8 +398,10 @@ class BrowserExtractActivity : Activity() {
                             String(bytes, 4, 4, Charsets.US_ASCII) == "ftyp"
                         if (mime == "video/mp4" || mime.startsWith("video/") || isMp4) {
                             val finalUrl = connection.url.toString()
+                            validatedUrls.add(value)
+                            validatedUrls.add(finalUrl)
                             runOnUiThread {
-                                if (!isFinishing && !isDestroyed) {
+                                if (!isFinishing && !isDestroyed && selectedMediaUrl == null) {
                                     selectedMediaUrl = finalUrl
                                     selectedMediaMime = if (mime.startsWith("video/")) mime else "video/mp4"
                                     selectedRequestHeaders = buildMap {
@@ -499,14 +505,58 @@ class BrowserExtractActivity : Activity() {
             val manager = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
             val downloadId = manager.enqueue(request)
             Diagnostics.record(this, "动态识别-下载", "系统下载任务已创建", "DownloadManager ID=$downloadId; MIME=$selectedMediaMime")
-            Toast.makeText(this, "下载任务已加入队列，可在「任务」页查看状态", Toast.LENGTH_LONG).show()
-            finish()
+            activeDownloadId = downloadId
+            downloadButton.isEnabled = false
+            downloadButton.text = "已加入下载队列"
+            status.text = "下载任务已加入系统队列，正在等待下载…可在通知栏或「任务」页查看进度。"
+            Toast.makeText(this, "已加入下载队列", Toast.LENGTH_LONG).show()
         } catch (e: Exception) {
             Diagnostics.record(this, "动态识别-下载", "创建下载任务失败", "${e.javaClass.simpleName}: ${e.message}")
             status.text = "创建下载任务失败：${e.message}"
         }
     }
 
+    /** Reflect the actual DownloadManager state instead of treating enqueue as completion. */
+    private fun checkDownloadStatus() {
+        val id = activeDownloadId ?: return
+        if (isFinishing || isDestroyed) return
+        val manager = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        val cursor = manager.query(DownloadManager.Query().setFilterById(id)) ?: return
+        cursor.use {
+            if (!it.moveToFirst()) return
+            val statusIndex = it.getColumnIndex(DownloadManager.COLUMN_STATUS)
+            val reasonIndex = it.getColumnIndex(DownloadManager.COLUMN_REASON)
+            val downloadedIndex = it.getColumnIndex(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)
+            val totalIndex = it.getColumnIndex(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)
+            if (statusIndex < 0) return
+            when (it.getInt(statusIndex)) {
+                DownloadManager.STATUS_PENDING -> status.text = "下载任务已排队，等待系统开始…"
+                DownloadManager.STATUS_RUNNING -> {
+                    val done = if (downloadedIndex >= 0) it.getLong(downloadedIndex) else -1L
+                    val total = if (totalIndex >= 0) it.getLong(totalIndex) else -1L
+                    status.text = if (done >= 0 && total > 0) "正在下载：${(done * 100 / total).coerceIn(0, 100)}%（${done / 1024 / 1024} / ${total / 1024 / 1024} MB）" else "系统正在下载视频…"
+                }
+                DownloadManager.STATUS_PAUSED -> {
+                    val reason = if (reasonIndex >= 0) it.getInt(reasonIndex) else 0
+                    status.text = "下载已暂停（原因代码：$reason），网络恢复后系统可能自动继续。"
+                }
+                DownloadManager.STATUS_SUCCESSFUL -> {
+                    status.text = "下载完成！视频已保存到手机 Movies/VideoStudio 文件夹。"
+                    downloadButton.text = "下载已完成"
+                    Diagnostics.record(this, "动态识别-下载", "系统下载完成", "DownloadManager ID=$id")
+                    activeDownloadId = null
+                }
+                DownloadManager.STATUS_FAILED -> {
+                    val reason = if (reasonIndex >= 0) it.getInt(reasonIndex) else 0
+                    status.text = "下载失败（系统错误代码：$reason）。请重新识别视频源后再试。"
+                    downloadButton.isEnabled = true
+                    downloadButton.text = "重新下载"
+                    Diagnostics.record(this, "动态识别-下载", "系统下载失败", "DownloadManager ID=$id; reason=$reason")
+                    activeDownloadId = null
+                }
+            }
+        }
+    }
     override fun onResume() {
         super.onResume()
         handler.removeCallbacks(poll)

@@ -1,0 +1,147 @@
+package com.zesucell.videolinkdownloader
+
+import android.net.Uri
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLDecoder
+import java.util.regex.Pattern
+
+data class ResolvedVideo(val url: String, val title: String, val pageUrl: String)
+
+object ShareLinkResolver {
+    private val urlPattern = Pattern.compile("https?://[^\\s\\u3000<>\\\"']+", Pattern.CASE_INSENSITIVE)
+
+    fun extractUrl(text: String): String? {
+        val matcher = urlPattern.matcher(text)
+        while (matcher.find()) {
+            val candidate = matcher.group().trim().trimEnd(')', ']', '}', '，', ',', '。', ';')
+            if (Uri.parse(candidate).host?.contains("douyin.com", true) == true ||
+                Uri.parse(candidate).host?.contains("iesdouyin.com", true) == true ||
+                candidate.matches(Regex("https?://.+\\.(mp4|m4v|mov)(\\?.*)?", RegexOption.IGNORE_CASE))) {
+                return candidate
+            }
+        }
+        return null
+    }
+
+    fun resolve(input: String): ResolvedVideo {
+        val extracted = extractUrl(input) ?: input.trim()
+        val first = URL(extracted)
+        require(first.protocol == "http" || first.protocol == "https") { "没有找到有效的视频链接" }
+
+        val pageConnection = (first.openConnection() as HttpURLConnection).apply {
+            instanceFollowRedirects = true
+            connectTimeout = 15000
+            readTimeout = 20000
+            setRequestProperty("User-Agent", USER_AGENT)
+            setRequestProperty("Referer", "https://www.douyin.com/")
+        }
+        val pageUrl: String
+        val html: String
+        try {
+            val code = pageConnection.responseCode
+            if (code !in 200..299) throw IllegalStateException("链接打开失败（HTTP $code）")
+            pageUrl = pageConnection.url.toString()
+            val type = pageConnection.contentType.orEmpty()
+            if (type.startsWith("video/")) {
+                pageConnection.disconnect()
+                return validateMedia(pageUrl, "", pageUrl)
+            }
+            if (!type.contains("html", true) && !type.contains("text", true)) {
+                throw IllegalStateException("链接返回的不是网页或视频文件，已阻止错误下载")
+            }
+            html = pageConnection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText().take(8 * 1024 * 1024) }
+        } finally {
+            pageConnection.disconnect()
+        }
+
+        val title = Regex("""<title[^>]*>(.*?)</title>""", RegexOption.IGNORE_CASE or RegexOption.DOT_MATCHES_ALL)
+            .find(html)?.groupValues?.getOrNull(1)?.replace(Regex("<[^>]+>"), "")?.trim()
+            ?.replace("&amp;", "&") ?: "已识别分享视频"
+
+        val candidates = LinkedHashSet<String>()
+        // Douyin SSR commonly embeds the playable stream in its hydration JSON.
+        val scriptBodies = Regex("""<script[^>]*>(.*?)</script>""", RegexOption.IGNORE_CASE or RegexOption.DOT_MATCHES_ALL)
+            .findAll(html).map { it.groupValues[1] }
+        for (body in scriptBodies) {
+            val jsonText = body.trim()
+            if (jsonText.startsWith("{") || jsonText.startsWith("[")) {
+                try {
+                    if (jsonText.startsWith("{")) collectMedia(JSONObject(jsonText), candidates)
+                    else collectMedia(JSONArray(jsonText), candidates)
+                } catch (_: Exception) { }
+            }
+        }
+        // Fallback for SSR escaped URL strings. Only accept URLs that look like video streams.
+        Regex("""https?:\\?/\\?/[^\\s"'<>]+""").findAll(html).forEach {
+            val candidate = cleanUrl(it.value)
+            if (looksLikeVideo(candidate)) candidates.add(candidate)
+        }
+
+        val media = candidates.firstOrNull { candidate ->
+            try { validateMedia(candidate, title, pageUrl); true } catch (_: Exception) { false }
+        } ?: throw IllegalStateException("已打开作品页，但没有找到可验证的视频流。可能需要登录、作品不可公开访问，或平台暂未提供可用播放地址。")
+        return validateMedia(media, title, pageUrl)
+    }
+
+    private fun collectMedia(value: Any?, out: MutableSet<String>, key: String = "") {
+        when (value) {
+            is JSONObject -> {
+                val keys = value.keys()
+                while (keys.hasNext()) {
+                    val childKey = keys.next()
+                    collectMedia(value.opt(childKey), out, childKey.lowercase())
+                }
+            }
+            is JSONArray -> for (i in 0 until value.length()) collectMedia(value.opt(i), out, key)
+            is String -> {
+                val candidate = cleanUrl(value)
+                if ((key.contains("play") || key.contains("download") || key.contains("url") || key.contains("src")) &&
+                    looksLikeVideo(candidate)) out.add(candidate)
+            }
+        }
+    }
+
+    private fun cleanUrl(raw: String): String {
+        var value = raw.replace("\\\\u002F", "/").replace("\\\\/", "/")
+            .replace("&amp;", "&").replace("\\u0026", "&").trim()
+        if (value.startsWith("//")) value = "https:$value"
+        return value.trimEnd('\\', '"', '\'', ',', ')', ']')
+    }
+
+    private fun looksLikeVideo(value: String): Boolean {
+        val lower = value.lowercase()
+        return lower.startsWith("http") && (lower.contains("video") ||
+            lower.contains("mime_type=video") || lower.contains(".mp4") ||
+            lower.contains("tos-cn-ve") || lower.contains("playwm"))
+    }
+
+    private fun validateMedia(candidate: String, title: String, pageUrl: String): ResolvedVideo {
+        val connection = (URL(candidate).openConnection() as HttpURLConnection).apply {
+            instanceFollowRedirects = true
+            connectTimeout = 12000
+            readTimeout = 15000
+            requestMethod = "GET"
+            setRequestProperty("Range", "bytes=0-31")
+            setRequestProperty("User-Agent", USER_AGENT)
+            setRequestProperty("Referer", pageUrl)
+        }
+        try {
+            val code = connection.responseCode
+            if (code !in 200..299 && code != 206) throw IllegalStateException("视频资源不可访问（HTTP $code）")
+            val mime = connection.contentType.orEmpty().lowercase()
+            val bytes = connection.inputStream.use { input -> ByteArray(32).also { input.read(it) } }
+            val isMp4 = bytes.size >= 8 && String(bytes, 4, 4, Charsets.US_ASCII) == "ftyp"
+            if (!mime.startsWith("video/") && !isMp4 && !candidate.lowercase().contains("mime_type=video")) {
+                throw IllegalStateException("服务器返回的不是视频文件，已取消下载")
+            }
+            return ResolvedVideo(connection.url.toString(), title, pageUrl)
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private const val USER_AGENT = "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 Chrome/124.0.0.0 Mobile Safari/537.36"
+}

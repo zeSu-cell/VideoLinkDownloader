@@ -71,7 +71,7 @@ class MainActivity : Activity() {
         }
         scroll.addView(root)
 
-        root.addView(space(190), params(height = dp(190)))
+        root.addView(space(48), params(height = dp(48)))
 
         val inputPanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -154,7 +154,7 @@ class MainActivity : Activity() {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 background = GlassUi.surface(this@MainActivity, 20)
-                setPadding(dp(14), dp(13), dp(14), dp(13))
+                setPadding(dp(14), dp(10), dp(14), dp(10))
                 elevation = dp(6).toFloat()
                 isClickable = true
                 isFocusable = true
@@ -167,7 +167,7 @@ class MainActivity : Activity() {
                     setColor(Color.argb(32, Color.red(item.tint), Color.green(item.tint), Color.blue(item.tint)))
                 }
             }
-            card.addView(iconBubble, LinearLayout.LayoutParams(dp(62), dp(62)).apply { marginEnd = dp(14) })
+            card.addView(iconBubble, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(14) })
             val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             labels.addView(text(item.title, 16f, white, true), params())
             labels.addView(text(item.description, 12f, muted).apply { setPadding(0, dp(4), 0, 0) }, params())

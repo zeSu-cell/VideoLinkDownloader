@@ -36,6 +36,7 @@ class BrowserExtractActivity : Activity() {
     private lateinit var downloadButton: Button
     private var selectedMediaUrl: String? = null
     private var selectedHlsUrl: String? = null
+    private var selectedDashUrl: String? = null
     private var selectedMediaMime: String = "video/mp4"
     private var selectedRequestHeaders: Map<String, String> = emptyMap()
     private val validatingUrls = ConcurrentHashMap.newKeySet<String>()
@@ -185,7 +186,7 @@ class BrowserExtractActivity : Activity() {
                 val array = JSONArray(json)
                 val candidate = (0 until array.length()).asSequence()
                     .map { array.optString(it) }
-                    .firstOrNull { it.startsWith("https://") || it.startsWith("http://") }
+                    .firstOrNull { (it.startsWith("https://") || it.startsWith("http://")) && Uri.parse(it).path.orEmpty().endsWith(".m3u8", true) }
                 if (!candidate.isNullOrBlank()) runOnUiThread {
                     if (selectedMediaUrl == null && !isFinishing && !isDestroyed) {
                         selectedHlsUrl = candidate
@@ -244,6 +245,28 @@ class BrowserExtractActivity : Activity() {
     /** Validate WebView player requests before offering them as downloadable files. */
     private fun observeCandidate(raw: String, observedHeaders: Map<String, String> = emptyMap()) {
         val value = raw.trim()
+        val candidateUri = runCatching { Uri.parse(value) }.getOrNull() ?: return
+        val candidatePath = candidateUri.path.orEmpty().lowercase()
+        if (candidateUri.scheme !in listOf("http", "https")) return
+        if (candidatePath.endsWith(".m3u8")) {
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed && selectedMediaUrl == null) {
+                    selectedHlsUrl = value
+                    downloadButton.isEnabled = true
+                    status.text = "检测到 HLS（M3U8）播放列表，可尝试下载普通点播流。"
+                }
+            }
+            return
+        }
+        if (candidatePath.endsWith(".mpd")) {
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) {
+                    selectedDashUrl = value
+                    status.text = "检测到 DASH（MPD）视频流。已识别，下载与音视频轨合并功能仍在开发中。"
+                }
+            }
+            return
+        }
         if (!isPotentialVideoRequest(value) || !validatingUrls.add(value)) return
 
         // JavaScriptInterface callbacks may arrive on a WebView bridge thread. Capture
@@ -338,9 +361,8 @@ class BrowserExtractActivity : Activity() {
         val host = uri.host.orEmpty().lowercase()
         if (path.endsWith(".js") || path.endsWith(".css") || path.endsWith(".png") ||
             path.endsWith(".jpg") || path.endsWith(".webp") || path.endsWith(".svg") ||
-            path.endsWith(".m3u8") || path.endsWith(".mpd") || path.endsWith(".ts") ||
-            path.endsWith(".m4s")) return false
-        return path.endsWith(".mp4") || query.contains("mime_type=video") ||
+            path.endsWith(".ts") || path.endsWith(".m4s")) return false
+        return path.endsWith(".m3u8") || path.endsWith(".mpd") || path.endsWith(".mp4") || query.contains("mime_type=video") ||
             query.contains("video_id=") || query.contains("play_addr") ||
             path.contains("/video/") || host.contains("tos-cn-ve") ||
             host.contains("douyinvod") || host.contains("bytecdn")

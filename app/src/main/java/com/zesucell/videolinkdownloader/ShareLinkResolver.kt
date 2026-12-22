@@ -8,7 +8,7 @@ import java.net.URL
 import java.net.URLDecoder
 import java.util.regex.Pattern
 
-data class ResolvedVideo(val url: String, val title: String, val pageUrl: String)
+data class ResolvedVideo(val url: String, val title: String, val pageUrl: String, val mimeType: String = "video/mp4")
 
 object ShareLinkResolver {
     private val urlPattern = Pattern.compile("https?://[^\\s\\u3000<>\\\"']+", Pattern.CASE_INSENSITIVE)
@@ -193,7 +193,7 @@ object ShareLinkResolver {
             if (!mime.startsWith("video/") && !isMp4) {
                 throw IllegalStateException("服务器返回的不是可直接下载的视频文件，已取消下载")
             }
-            return ResolvedVideo(connection.url.toString(), title, pageUrl)
+            return ResolvedVideo(connection.url.toString(), title, pageUrl, mime.ifBlank { "video/mp4" })
         } finally {
             connection.disconnect()
         }

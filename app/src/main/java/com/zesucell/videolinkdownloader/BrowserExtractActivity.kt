@@ -174,6 +174,11 @@ class BrowserExtractActivity : Activity() {
     private fun observeCandidate(raw: String) {
         val value = raw.trim()
         if (!isPotentialVideoRequest(value) || !validatingUrls.add(value)) return
+        // Capture WebView state on the UI thread. Accessing WebView settings/URL from
+        // this worker thread can throw and silently prevent every candidate from validating.
+        val userAgent = webView.settings.userAgentString.ifBlank { USER_AGENT }
+        val pageReferer = webView.url.orEmpty()
+        val cookieHeader = CookieManager.getInstance().getCookie(value)
         Thread {
             try {
                 val connection = (URL(value).openConnection() as java.net.HttpURLConnection).apply {
@@ -182,11 +187,9 @@ class BrowserExtractActivity : Activity() {
                     readTimeout = 9000
                     requestMethod = "GET"
                     setRequestProperty("Range", "bytes=0-15")
-                    setRequestProperty("User-Agent", webView.settings.userAgentString.ifBlank { USER_AGENT })
-                    webView.url?.let { setRequestProperty("Referer", it) }
-                    CookieManager.getInstance().getCookie(value)?.let {
-                        if (it.isNotBlank()) setRequestProperty("Cookie", it)
-                    }
+                    setRequestProperty("User-Agent", userAgent)
+                    if (pageReferer.isNotBlank()) setRequestProperty("Referer", pageReferer)
+                    if (!cookieHeader.isNullOrBlank()) setRequestProperty("Cookie", cookieHeader)
                 }
                 try {
                     val code = connection.responseCode

@@ -593,20 +593,50 @@ class WatermarkEditorActivity : Activity() {
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
-    private fun weightParams() = LinearLayout.LayoutParams(0, 46, 1f).apply {
-        marginEnd = 6
-        topMargin = 6
+    private fun weightParams() = LinearLayout.LayoutParams(0, dp(50), 1f).apply {
+        marginEnd = dp(6)
+        topMargin = dp(6)
     }
 
     private fun toolButton(label: String, action: () -> Unit) = TextView(this).apply {
-        text = label
+        val primary = label.contains("一键") || label.contains("导出") ||
+            label.contains("开始处理") || label.contains("自动去水印")
+        val symbol = when {
+            label.contains("扫描") -> "⌕"
+            label.contains("添加") -> "+"
+            label.contains("播放") -> "▶"
+            label.contains("清空") -> "↺"
+            label.contains("删除") -> "×"
+            label.contains("修复") -> "✦"
+            label.contains("增强") -> "✧"
+            label.contains("超分") -> "HD"
+            label.contains("导出") -> "⇧"
+            label.contains("返回") -> "‹"
+            label.contains("效果") -> "◈"
+            label.contains("输出") -> "▣"
+            else -> "•"
+        }
+        text = "$symbol  $label"
         textSize = 14f
-        setTextColor(Color.rgb(39, 49, 69))
+        setTextColor(if (primary) Color.WHITE else Color.rgb(39, 49, 69))
+        typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
         gravity = Gravity.CENTER
         includeFontPadding = false
-        setPadding(dp(10), dp(8), dp(10), dp(8))
-        background = GlassUi.button(this@WatermarkEditorActivity)
-        elevation = dp(3).toFloat()
+        minHeight = dp(48)
+        setPadding(dp(12), dp(10), dp(12), dp(10))
+        val shape = android.graphics.drawable.GradientDrawable().apply {
+            cornerRadius = dp(15).toFloat()
+            setColor(if (primary) Color.rgb(42, 132, 238) else Color.argb(224, 255, 255, 255))
+            if (!primary) setStroke(dp(1), Color.argb(110, 126, 165, 205))
+        }
+        background = android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(
+                if (primary) Color.argb(55, 255, 255, 255) else Color.argb(35, 45, 112, 190)
+            ),
+            shape,
+            null
+        )
+        elevation = dp(if (primary) 3 else 1).toFloat()
         isClickable = true
         isFocusable = true
         setOnClickListener { action() }

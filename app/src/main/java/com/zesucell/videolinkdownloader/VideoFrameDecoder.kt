@@ -82,14 +82,12 @@ class VideoFrameDecoder(
             val mime = sourceFormat.getString(MediaFormat.KEY_MIME)
                 ?: throw IllegalArgumentException("视频编码格式缺失")
 
-            // Request flexible YUV output so getOutputImage() can expose planes.
+            // Do not force KEY_COLOR_FORMAT on decoder input: it describes an
+            // encoder input preference, and many decoders reject it here.
+            // getOutputImage() requests accessible image planes from the output slot.
             outputWidth = sourceFormat.getInteger(MediaFormat.KEY_WIDTH)
             outputHeight = sourceFormat.getInteger(MediaFormat.KEY_HEIGHT)
             require(outputWidth > 0 && outputHeight > 0) { "视频分辨率无效" }
-            sourceFormat.setInteger(
-                MediaFormat.KEY_COLOR_FORMAT,
-                MediaCodecInfoCompat.COLOR_FORMAT_YUV420_FLEXIBLE
-            )
 
             createdCodec = MediaCodec.createDecoderByType(mime)
             createdCodec.configure(sourceFormat, null, null, 0)
@@ -199,10 +197,6 @@ class VideoFrameDecoder(
 
     private fun MediaFormat.getIntegerOrNull(key: String): Int? =
         if (containsKey(key)) runCatching { getInteger(key) }.getOrNull() else null
-
-    private object MediaCodecInfoCompat {
-        const val COLOR_FORMAT_YUV420_FLEXIBLE = 0x7F420888
-    }
 
     companion object {
         private const val DEFAULT_TIMEOUT_US = 10_000L

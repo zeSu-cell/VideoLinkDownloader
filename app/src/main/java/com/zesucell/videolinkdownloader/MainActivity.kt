@@ -34,11 +34,11 @@ class MainActivity : Activity() {
     private var pendingDownloadUrl: String? = null
     private lateinit var linkInput: EditText
     private lateinit var statusText: TextView
-    private val bg = Color.rgb(10, 13, 28)
-    private val panel = Color.rgb(23, 28, 52)
-    private val muted = Color.rgb(160, 170, 198)
-    private val white = Color.rgb(245, 247, 255)
-    private val accent = Color.rgb(130, 105, 255)
+    private val bg = Color.rgb(239, 244, 252)
+    private val panel = Color.rgb(255, 255, 255)
+    private val muted = Color.rgb(105, 117, 138)
+    private val white = Color.rgb(35, 45, 63)
+    private val accent = Color.rgb(103, 123, 190)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -48,7 +48,7 @@ class MainActivity : Activity() {
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
     private fun rounded(color: Int, radius: Int = 20): GradientDrawable =
-        GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.argb(184,56,67,96),Color.argb(158,26,34,58))).apply { cornerRadius=dp(radius).toFloat(); setStroke(dp(1),Color.argb(105,220,230,255)) }
+        GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.argb(190,255,255,255),Color.argb(142,246,249,255))).apply { cornerRadius=dp(radius).toFloat(); setStroke(dp(1),Color.argb(175,255,255,255)) }
 
     private fun text(value: String, size: Float, color: Int = white, bold: Boolean = false): TextView =
         TextView(this).apply {
@@ -70,7 +70,7 @@ class MainActivity : Activity() {
         }
         scroll.addView(root)
 
-        root.addView(text("VIDEO STUDIO  ✦", 12f, Color.rgb(164, 151, 255), true), params())
+        root.addView(text("VIDEO STUDIO  ✦", 12f, Color.rgb(103, 123, 190), true), params())
         root.addView(text("全能视频助手", 30f, white, true).apply { setPadding(0, dp(8), 0, dp(4)) }, params())
         root.addView(text("下载 · 音频 · AI 视频处理", 14f, muted), params())
         root.addView(space(22), params(height = dp(22)))
@@ -91,7 +91,7 @@ class MainActivity : Activity() {
             setTextColor(white)
             setHintTextColor(muted)
             setPadding(dp(13), dp(13), dp(13), dp(13))
-            background = rounded(Color.rgb(34, 40, 69), 14)
+            background = rounded(Color.rgb(255, 255, 255), 14)
         }
         inputPanel.addView(linkInput, params())
         inputPanel.addView(actionButton("粘贴剪贴板链接").apply {
@@ -132,7 +132,7 @@ class MainActivity : Activity() {
                 isFocusable = true
                 setOnClickListener { item.action() }
             }
-            card.addView(text(item.icon, 24f, Color.rgb(169, 151, 255), true), params())
+            card.addView(text(item.icon, 24f, Color.rgb(112, 132, 195), true), params())
             card.addView(text(item.title, 16f, white, true).apply { setPadding(0, dp(5), 0, dp(3)) }, params())
             card.addView(text(item.description, 12f, muted), params())
             root.addView(card, params().apply { bottomMargin = dp(10) })
@@ -150,7 +150,7 @@ class MainActivity : Activity() {
         text = label
         isAllCaps = false
         textSize = 15f
-        setTextColor(Color.WHITE)
+        setTextColor(Color.rgb(39, 49, 69))
         background = GlassUi.button(this@MainActivity)
         elevation = dp(4).toFloat()
     }
@@ -301,10 +301,10 @@ class MainActivity : Activity() {
             // Translucent layered glass: let the page show through instead of using an opaque navy fill.
             background = GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(Color.argb(112, 173, 190, 232), Color.argb(72, 66, 80, 128), Color.argb(92, 16, 23, 49))
+                intArrayOf(Color.argb(208, 255, 255, 255), Color.argb(166, 246, 249, 255), Color.argb(190, 255, 255, 255))
             ).apply {
                 cornerRadius = dp(24).toFloat()
-                setStroke(dp(1), Color.argb(145, 225, 235, 255))
+                setStroke(dp(1), Color.argb(220, 255, 255, 255))
             }
             elevation = dp(16).toFloat()
         }
@@ -318,10 +318,10 @@ class MainActivity : Activity() {
                 setPadding(dp(2), dp(5), dp(2), dp(5))
                 background = if (selected) GradientDrawable(
                     GradientDrawable.Orientation.LEFT_RIGHT,
-                    intArrayOf(Color.argb(166, 91, 105, 218), Color.argb(150, 155, 91, 205))
+                    intArrayOf(Color.argb(220, 157, 177, 229), Color.argb(205, 192, 205, 238))
                 ).apply {
                     cornerRadius = dp(17).toFloat()
-                    setStroke(dp(1), Color.argb(175, 226, 231, 255))
+                    setStroke(dp(1), Color.argb(230, 255, 255, 255))
                 } else GradientDrawable(
                     GradientDrawable.Orientation.TOP_BOTTOM,
                     intArrayOf(Color.argb(24, 255, 255, 255), Color.argb(8, 255, 255, 255))
@@ -336,11 +336,11 @@ class MainActivity : Activity() {
                     }
                 }
             }
-            item.addView(text(symbol, 25f, if (selected) Color.WHITE else Color.rgb(229, 234, 255), true).apply {
+            item.addView(text(symbol, 25f, if (selected) Color.WHITE else Color.rgb(73, 88, 116), true).apply {
                 gravity = Gravity.CENTER
                 textAlignment = View.TEXT_ALIGNMENT_CENTER
             }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(29)))
-            item.addView(text(label, 14f, if (selected) Color.WHITE else Color.rgb(226, 231, 248), selected).apply {
+            item.addView(text(label, 14f, if (selected) Color.rgb(39, 49, 69) else Color.rgb(73, 88, 116), selected).apply {
                 gravity = Gravity.CENTER
                 textAlignment = View.TEXT_ALIGNMENT_CENTER
                 setTypeface(typeface, Typeface.BOLD)

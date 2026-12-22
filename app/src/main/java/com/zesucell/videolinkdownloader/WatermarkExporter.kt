@@ -17,14 +17,30 @@ import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.Transformer
+import androidx.media3.transformer.ProgressHolder
 import java.io.File
 
 @OptIn(UnstableApi::class)
 object WatermarkExporter {
     @Volatile private var activeTransformer: Transformer? = null
+    @Volatile private var cancelRequested = false
+    private val progressHandler = Handler(Looper.getMainLooper())
+    private var progressRunnable: Runnable? = null
     interface Callback {
         fun onCompleted(output: Uri)
         fun onError(message: String)
+        fun onProgress(percent: Int) { }
+    }
+
+    fun cancel() {
+        cancelRequested = true
+        activeTransformer?.cancel()
+    }
+
+    private fun stopProgress() {
+        progressRunnable?.let(progressHandler::removeCallbacks)
+        progressRunnable = null
+        activeTransformer = null
     }
 
     @Synchronized
@@ -47,6 +63,7 @@ object WatermarkExporter {
             return
         }
 
+        cancelRequested = false
         val appContext = context.applicationContext
         val tempDir = File(appContext.cacheDir, "video-studio-export")
         if (!tempDir.exists() && !tempDir.mkdirs()) {
@@ -72,10 +89,10 @@ object WatermarkExporter {
                         try {
                             val savedUri = publishOutput(appContext, tempOutput)
                             tempOutput.delete()
-                            activeTransformer = null
-                            mainHandler.post { callback.onCompleted(savedUri) }
+                            stopProgress()
+                            mainHandler.post { callback.onProgress(100); callback.onCompleted(savedUri) }
                         } catch (error: Exception) {
-                            activeTransformer = null
+                            stopProgress()
                             tempOutput.delete()
                             mainHandler.post { callback.onError(error.message ?: "保存处理后的视频失败。") }
                         }
@@ -86,17 +103,32 @@ object WatermarkExporter {
                         exportResult: ExportResult,
                         exportException: ExportException
                     ) {
-                        activeTransformer = null
+                        stopProgress()
                         tempOutput.delete()
-                        mainHandler.post { callback.onError(exportException.message ?: "视频处理失败。") }
+                        mainHandler.post {
+                            callback.onError(if (cancelRequested) "已取消视频处理。" else exportException.message ?: "视频处理失败。")
+                        }
                     }
                 })
                 .build()
 
             activeTransformer = transformer
             transformer.start(editedItem, tempOutput.absolutePath)
+            val holder = ProgressHolder()
+            val poll = object : Runnable {
+                override fun run() {
+                    if (activeTransformer !== transformer) return
+                    val state = runCatching { transformer.getProgress(holder) }.getOrDefault(0)
+                    if (state == Transformer.PROGRESS_STATE_AVAILABLE) {
+                        mainHandler.post { callback.onProgress(holder.progress.coerceIn(0, 99)) }
+                    }
+                    progressHandler.postDelayed(this, 500L)
+                }
+            }
+            progressRunnable = poll
+            progressHandler.post(poll)
         } catch (error: Exception) {
-            activeTransformer = null
+            stopProgress()
             tempOutput.delete()
             callback.onError(error.message ?: "无法启动视频导出。")
         }

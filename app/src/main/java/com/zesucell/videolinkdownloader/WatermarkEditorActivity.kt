@@ -221,7 +221,11 @@ class WatermarkEditorActivity : Activity() {
             val progress = android.app.ProgressDialog(this).apply {
                 setTitle("本地 MI-GAN AI 修复")
                 setMessage("正在准备 MI-GAN 模型…首次使用需下载并校验约 28MB 模型。")
-                setCancelable(false)
+                setCancelable(true)
+                setOnCancelListener {
+                    VideoFrameMiGanRepair.cancel()
+                    info.text = "已请求取消 MI-GAN 修复；若正在下载模型，将在下载完成后停止推理。"
+                }
                 show()
             }
             VideoFrameMiGanRepair.repair(this, uri, video.currentPosition.toLong(), regions,

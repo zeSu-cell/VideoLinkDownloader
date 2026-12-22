@@ -45,6 +45,11 @@ object MiGanInpaintRuntime {
 
     @Volatile private var session: OrtSession? = null
     @Volatile private var environment: OrtEnvironment? = null
+    @Volatile private var activeDownloadConnection: HttpURLConnection? = null
+
+    fun cancelDownload() {
+        activeDownloadConnection?.disconnect()
+    }
 
     interface DownloadCallback {
         fun onProgress(downloadedBytes: Long, totalBytes: Long)
@@ -114,6 +119,7 @@ object MiGanInpaintRuntime {
             setRequestProperty("User-Agent", "VideoLinkDownloader-Android")
         }
         try {
+            activeDownloadConnection = connection
             if (isCancelled()) throw InterruptedException("已取消 MI-GAN 模型下载。")
             connection.connect()
             if (connection.responseCode !in 200..299) {
@@ -149,6 +155,7 @@ object MiGanInpaintRuntime {
             throw error
         } finally {
             connection.disconnect()
+            if (activeDownloadConnection === connection) activeDownloadConnection = null
         }
     }
 
@@ -336,6 +343,7 @@ object VideoFrameMiGanRepair {
 
     fun cancel() {
         cancelled.set(true)
+        MiGanInpaintRuntime.cancelDownload()
     }
 
     fun repair(

@@ -323,10 +323,15 @@ object VideoFrameMiGanRepair {
         context: Context,
         videoUri: Uri,
         timeMs: Long,
-        normalizedRegion: RectF,
+        normalizedRegions: List<RectF>,
         callback: Callback
     ) {
         val app = context.applicationContext
+        val regions = normalizedRegions.take(12).map { RectF(it) }
+        if (regions.isEmpty()) {
+            callback.onError("请至少选择一个需要修复的区域。")
+            return
+        }
         worker.execute {
             var frame: Bitmap? = null
             var repaired: Bitmap? = null
@@ -349,8 +354,14 @@ object VideoFrameMiGanRepair {
                         main.post { callback.onProgress("正在下载 MI-GAN 模型：$percent") }
                     }
                 })
-                main.post { callback.onProgress("MI-GAN 正在重建当前帧的水印区域…") }
-                repaired = MiGanInpaintRuntime.inpaint(frame, normalizedRegion)
+                var working = frame
+                regions.forEachIndexed { index, region ->
+                    main.post { callback.onProgress("MI-GAN 正在修复第 ${index + 1}/${regions.size} 个区域…") }
+                    val next = MiGanInpaintRuntime.inpaint(working, region)
+                    if (working !== frame) working.recycle()
+                    working = next
+                }
+                repaired = working
                 val saved = saveImage(app, repaired)
                 main.post { callback.onCompleted(saved) }
             } catch (error: Exception) {
@@ -358,7 +369,7 @@ object VideoFrameMiGanRepair {
             } finally {
                 try { retriever.release() } catch (_: Exception) { }
                 frame?.recycle()
-                repaired?.recycle()
+                if (repaired !== frame) repaired?.recycle()
             }
         }
     }

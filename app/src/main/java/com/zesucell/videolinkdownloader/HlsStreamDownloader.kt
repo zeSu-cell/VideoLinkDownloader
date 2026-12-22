@@ -33,19 +33,34 @@ object HlsStreamDownloader {
         // Resolve a master playlist by choosing the highest advertised bandwidth.
         if (playlist.contains("#EXT-X-STREAM-INF")) {
             val lines = playlist.lines()
-            val variants = mutableListOf<Pair<Long, String>>()
+            val audioGroupsWithExternalUri = lines.mapNotNull { line ->
+                val trimmed = line.trim()
+                if (!trimmed.startsWith("#EXT-X-MEDIA:") ||
+                    !trimmed.contains("TYPE=AUDIO", true)) return@mapNotNull null
+                val group = Regex("""GROUP-ID="([^"]+)"""").find(trimmed)?.groupValues?.get(1)
+                val uri = Regex("""URI="([^"]+)"""").find(trimmed)?.groupValues?.get(1)
+                if (!group.isNullOrBlank() && !uri.isNullOrBlank()) group else null
+            }.toSet()
+            val variants = mutableListOf<Triple<Long, String, String?>>()
             var bandwidth = 0L
+            var audioGroup: String? = null
             for (line in lines) {
                 val trimmed = line.trim()
                 if (trimmed.startsWith("#EXT-X-STREAM-INF")) {
                     bandwidth = Regex("BANDWIDTH=(\\d+)").find(trimmed)?.groupValues?.get(1)?.toLongOrNull() ?: 0L
+                    audioGroup = Regex("""AUDIO="([^"]+)"""").find(trimmed)?.groupValues?.get(1)
                 } else if (trimmed.isNotEmpty() && !trimmed.startsWith("#")) {
-                    variants += bandwidth to URL(URL(currentUrl), trimmed).toString()
+                    variants += Triple(bandwidth, URL(URL(currentUrl), trimmed).toString(), audioGroup)
                     bandwidth = 0L
+                    audioGroup = null
                 }
             }
-            currentUrl = variants.maxByOrNull { it.first }?.second
+            val selected = variants.maxByOrNull { it.first }
                 ?: error("主播放列表中没有可用的视频清晰度")
+            require(selected.third !in audioGroupsWithExternalUri) {
+                "该 HLS 清晰度使用独立音频轨，当前版本尚不能合并独立音视频轨；请尝试选择网页提供的普通 MP4 下载源。"
+            }
+            currentUrl = selected.second
             playlist = fetchText(currentUrl, headers, credentialHost)
         }
 

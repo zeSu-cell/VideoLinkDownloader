@@ -18,10 +18,13 @@ import kotlin.concurrent.thread
 object VideoFrameUpscaler {
     private val cancelled = java.util.concurrent.atomic.AtomicBoolean(false)
     private val busy = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val taskLock = Any()
 
     fun cancel() {
-        cancelled.set(true)
-        RealEsrganRuntime.cancelUpscale()
+        synchronized(taskLock) {
+            cancelled.set(true)
+            RealEsrganRuntime.cancelUpscale()
+        }
     }
 
     interface Callback {
@@ -32,7 +35,16 @@ object VideoFrameUpscaler {
 
     fun upscaleCurrentFrame(context: Context, source: Uri, timeMs: Long, callback: Callback) {
         val main = Handler(Looper.getMainLooper())
-        if (!busy.compareAndSet(false, true)) {
+        val started = synchronized(taskLock) {
+            if (!busy.compareAndSet(false, true)) {
+                false
+            } else {
+                cancelled.set(false)
+                RealEsrganRuntime.beginUpscale()
+                true
+            }
+        }
+        if (!started) {
             main.post { callback.onError("已有当前画面 AI 超分任务正在运行，请稍后再试。") }
             return
         }
@@ -40,8 +52,6 @@ object VideoFrameUpscaler {
         fun finishTask() {
             if (finished.compareAndSet(false, true)) busy.set(false)
         }
-        cancelled.set(false)
-        RealEsrganRuntime.beginUpscale()
         val app = context.applicationContext
         thread(name = "video-frame-extract") {
             val workDir = File(app.cacheDir, "ai-frame-work").apply { mkdirs() }

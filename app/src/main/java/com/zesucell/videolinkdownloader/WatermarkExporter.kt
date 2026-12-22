@@ -2,8 +2,6 @@ package com.zesucell.videolinkdownloader
 
 import android.content.ContentValues
 import android.content.Context
-import android.graphics.Canvas
-import android.graphics.Paint
 import android.graphics.RectF
 import android.net.Uri
 import android.os.Build
@@ -14,8 +12,6 @@ import android.provider.MediaStore
 import androidx.media3.common.Effects
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.effect.CanvasOverlay
-import androidx.media3.effect.OverlayEffect
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
@@ -34,7 +30,8 @@ object WatermarkExporter {
         context: Context,
         source: Uri,
         regions: List<RectF>,
-        opacity: Int,
+        mode: Int,
+        blockSizePx: Float,
         callback: Callback
     ) {
         if (regions.isEmpty()) {
@@ -51,31 +48,13 @@ object WatermarkExporter {
             callback.onError("无法创建临时导出目录。")
             return
         }
-        val tempOutput = File(tempDir, "mask_${System.currentTimeMillis()}.mp4")
+        val tempOutput = File(tempDir, "retouch_${System.currentTimeMillis()}.mp4")
         val immutableRegions = regions.map { RectF(it) }
 
-        val overlay = object : CanvasOverlay(true) {
-            private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = android.graphics.Color.BLACK
-                alpha = opacity.coerceIn(0, 255)
-                style = Paint.Style.FILL
-            }
 
-            override fun onDraw(canvas: Canvas, presentationTimeUs: Long) {
-                immutableRegions.forEach { normalized ->
-                    val rect = RectF(
-                        normalized.left * canvas.width,
-                        normalized.top * canvas.height,
-                        normalized.right * canvas.width,
-                        normalized.bottom * canvas.height
-                    )
-                    canvas.drawRect(rect, fill)
-                }
-            }
-        }
 
         val editedItem = EditedMediaItem.Builder(MediaItem.fromUri(source))
-            .setEffects(Effects(emptyList(), listOf(OverlayEffect(listOf(overlay)))))
+            .setEffects(Effects(emptyList(), listOf(PixelateRegionEffect(immutableRegions, mode, blockSizePx))))
             .build()
 
         val mainHandler = Handler(Looper.getMainLooper())
@@ -123,7 +102,7 @@ object WatermarkExporter {
     }
 
     private fun publishOutput(context: Context, sourceFile: File): Uri {
-        val name = "VideoStudio_mask_${System.currentTimeMillis()}.mp4"
+        val name = "VideoStudio_retouch_${System.currentTimeMillis()}.mp4"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val values = ContentValues().apply {
                 put(MediaStore.Video.Media.DISPLAY_NAME, name)

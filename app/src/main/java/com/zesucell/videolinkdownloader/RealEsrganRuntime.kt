@@ -208,6 +208,7 @@ object RealEsrganRuntime {
                 temporary?.delete()
                 File(root, "$BUNDLE_NAME.part").delete()
                 staging.deleteRecursively()
+                if (installCancelled.get()) File(root, "runtime").deleteRecursively()
                 callback.onError(if (installCancelled.get()) "已取消 AI 模型安装。" else error.message ?: "安装 AI 模型失败")
             } finally {
                 activeInstallConnection?.disconnect()

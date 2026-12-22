@@ -26,7 +26,7 @@ class WatermarkEditorActivity : Activity() {
     private lateinit var overlay: RegionOverlay
     private lateinit var video: VideoView
     private lateinit var info: TextView
-    private var opacity = 100
+    private var opacity = 100\n    private var scanHandle: LocalTextScanner.ScanHandle? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -202,7 +202,7 @@ class WatermarkEditorActivity : Activity() {
         setOnClickListener { action() }
     }
 
-    override fun onPause() {
+    override fun onDestroy() {\n        scanHandle?.cancel()\n        scanHandle = null\n        super.onDestroy()\n    }\n\n    override fun onPause() {
         super.onPause()
         if (::video.isInitialized && video.isPlaying) video.pause()
     }

@@ -440,12 +440,37 @@ class MainActivity : Activity() {
                 val idIndex = it.getColumnIndex(DownloadManager.COLUMN_ID)
                 val titleIndex = it.getColumnIndex(DownloadManager.COLUMN_TITLE)
                 val statusIndex = it.getColumnIndex(DownloadManager.COLUMN_STATUS)
+                val reasonIndex = it.getColumnIndex(DownloadManager.COLUMN_REASON)
                 val doneIndex = it.getColumnIndex(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)
                 val totalIndex = it.getColumnIndex(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)
                 val id = if (idIndex >= 0) it.getLong(idIndex) else -1L
                 val title = if (titleIndex >= 0) it.getString(titleIndex) ?: "下载文件" else "下载文件"
                 val status = if (statusIndex >= 0) it.getInt(statusIndex) else -1
+                val reason = if (reasonIndex >= 0) it.getInt(reasonIndex) else 0
                 val done = if (doneIndex >= 0) it.getLong(doneIndex) else 0L
+                val reasonLabel = when {
+                    status == DownloadManager.STATUS_FAILED -> when (reason) {
+                        DownloadManager.ERROR_UNKNOWN -> "未知错误（1000）"
+                        DownloadManager.ERROR_FILE_ERROR -> "文件读写错误（1001）"
+                        DownloadManager.ERROR_UNHANDLED_HTTP_CODE -> "服务器返回不支持的 HTTP 状态码（1002）"
+                        DownloadManager.ERROR_HTTP_DATA_ERROR -> "网络传输数据错误（1004）"
+                        DownloadManager.ERROR_TOO_MANY_REDIRECTS -> "重定向次数过多（1005）"
+                        DownloadManager.ERROR_INSUFFICIENT_SPACE -> "存储空间不足（1006）"
+                        DownloadManager.ERROR_DEVICE_NOT_FOUND -> "存储设备不可用（1007）"
+                        DownloadManager.ERROR_CANNOT_RESUME -> "下载无法续传（1008）"
+                        DownloadManager.ERROR_FILE_ALREADY_EXISTS -> "目标文件已存在（1009）"
+                        DownloadManager.ERROR_BLOCKED -> "下载被系统或网络策略阻止（1010）"
+                        else -> "下载失败，系统原因码：$reason"
+                    }
+                    status == DownloadManager.STATUS_PAUSED -> when (reason) {
+                        DownloadManager.PAUSED_WAITING_TO_RETRY -> "网络异常，等待重试"
+                        DownloadManager.PAUSED_WAITING_FOR_NETWORK -> "等待网络连接"
+                        DownloadManager.PAUSED_QUEUED_FOR_WIFI -> "等待 Wi-Fi 网络"
+                        DownloadManager.PAUSED_UNKNOWN -> "系统暂停，原因未知（$reason）"
+                        else -> "暂停原因码：$reason"
+                    }
+                    else -> ""
+                }
                 val total = if (totalIndex >= 0) it.getLong(totalIndex) else -1L
                 val statusLabel = when (status) {
                     DownloadManager.STATUS_PENDING -> "等待中"
@@ -471,6 +496,12 @@ class MainActivity : Activity() {
                 card.addView(text(title, 14f, white, true), params())
                 card.addView(text("$statusLabel$progress · ${sizeLabel(done)} / ${sizeLabel(total)}", 12f, muted)
                     .apply { setPadding(0, dp(5), 0, dp(8)) }, params())
+                if (reasonLabel.isNotBlank()) {
+                    card.addView(text(reasonLabel, 12f, if (status == DownloadManager.STATUS_FAILED) Color.rgb(190, 65, 65) else muted)
+                        .apply { setPadding(0, 0, 0, dp(8)) }, params())
+                    Diagnostics.record(this, "系统下载管理器", if (status == DownloadManager.STATUS_FAILED) "下载失败原因" else "下载暂停原因",
+                        "任务ID=$id；原因码=$reason；$reasonLabel")
+                }
                 val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
                 if (status == DownloadManager.STATUS_SUCCESSFUL && id >= 0L) {
                     actions.addView(actionButton("打开文件").apply {

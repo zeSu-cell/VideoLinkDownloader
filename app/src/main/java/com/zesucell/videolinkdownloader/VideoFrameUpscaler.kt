@@ -17,6 +17,7 @@ import kotlin.concurrent.thread
 /** Extracts the frame at the editor playhead and upscales that still image locally. */
 object VideoFrameUpscaler {
     private val cancelled = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val busy = java.util.concurrent.atomic.AtomicBoolean(false)
 
     fun cancel() {
         cancelled.set(true)
@@ -30,10 +31,18 @@ object VideoFrameUpscaler {
     }
 
     fun upscaleCurrentFrame(context: Context, source: Uri, timeMs: Long, callback: Callback) {
+        val main = Handler(Looper.getMainLooper())
+        if (!busy.compareAndSet(false, true)) {
+            main.post { callback.onError("已有当前画面 AI 超分任务正在运行，请稍后再试。") }
+            return
+        }
+        val finished = java.util.concurrent.atomic.AtomicBoolean(false)
+        fun finishTask() {
+            if (finished.compareAndSet(false, true)) busy.set(false)
+        }
         cancelled.set(false)
         RealEsrganRuntime.beginUpscale()
         val app = context.applicationContext
-        val main = Handler(Looper.getMainLooper())
         thread(name = "video-frame-extract") {
             val workDir = File(app.cacheDir, "ai-frame-work").apply { mkdirs() }
             val input = File(workDir, "frame_input.jpg")
@@ -63,19 +72,23 @@ object VideoFrameUpscaler {
                                 throw InterruptedException("已取消当前画面 AI 超分。")
                             }
                             input.delete(); output.delete()
+                            finishTask()
                             main.post { callback.onCompleted(saved, backend) }
                         } catch (error: Exception) {
                             input.delete(); output.delete()
+                            finishTask()
                             main.post { callback.onError(error.message ?: "保存 AI 增强图片失败。") }
                         }
                     }
                     override fun onError(message: String) {
                         input.delete(); output.delete()
+                        finishTask()
                         main.post { callback.onError(message) }
                     }
                 })
             } catch (error: Exception) {
                 input.delete(); output.delete()
+                finishTask()
                 main.post {
                     callback.onError(if (cancelled.get()) "已取消当前画面 AI 超分。" else error.message ?: "提取视频画面失败。")
                 }

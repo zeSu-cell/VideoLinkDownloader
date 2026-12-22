@@ -36,6 +36,7 @@ class BrowserExtractActivity : Activity() {
     private lateinit var downloadButton: Button
     private var selectedMediaUrl: String? = null
     private var selectedMediaMime: String = "video/mp4"
+    private var selectedRequestHeaders: Map<String, String> = emptyMap()
     private val validatingUrls = ConcurrentHashMap.newKeySet<String>()
     private val handler = Handler(Looper.getMainLooper())
     private val poll = object : Runnable {
@@ -81,7 +82,7 @@ class BrowserExtractActivity : Activity() {
                 }
 
                 override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): android.webkit.WebResourceResponse? {
-                    request?.url?.toString()?.let { observeCandidate(it) }
+                    request?.let { req -> req.url?.toString()?.let { observeCandidate(it, req.requestHeaders) } }
                     return super.shouldInterceptRequest(view, request)
                 }
             }
@@ -179,7 +180,7 @@ class BrowserExtractActivity : Activity() {
     }
 
     /** Validate WebView player requests before offering them as downloadable files. */
-    private fun observeCandidate(raw: String) {
+    private fun observeCandidate(raw: String, observedHeaders: Map<String, String> = emptyMap()) {
         val value = raw.trim()
         if (!isPotentialVideoRequest(value) || !validatingUrls.add(value)) return
 
@@ -190,9 +191,12 @@ class BrowserExtractActivity : Activity() {
                 validatingUrls.remove(value)
                 return@post
             }
-            val userAgent = webView.settings.userAgentString.ifBlank { USER_AGENT }
-            val pageReferer = webView.url.orEmpty()
-            val cookieHeader = CookieManager.getInstance().getCookie(value)
+            val userAgent = observedHeaders.entries.firstOrNull { it.key.equals("User-Agent", true) }?.value
+                ?: webView.settings.userAgentString.ifBlank { USER_AGENT }
+            val pageReferer = observedHeaders.entries.firstOrNull { it.key.equals("Referer", true) }?.value
+                ?: webView.url.orEmpty()
+            val cookieHeader = observedHeaders.entries.firstOrNull { it.key.equals("Cookie", true) }?.value
+                ?: CookieManager.getInstance().getCookie(value)
             Thread {
                 try {
                     val connection = (URL(value).openConnection() as java.net.HttpURLConnection).apply {
@@ -204,6 +208,11 @@ class BrowserExtractActivity : Activity() {
                         setRequestProperty("User-Agent", userAgent)
                         if (pageReferer.isNotBlank()) setRequestProperty("Referer", pageReferer)
                         if (!cookieHeader.isNullOrBlank()) setRequestProperty("Cookie", cookieHeader)
+                        observedHeaders.forEach { (key, headerValue) ->
+                            if (key.equals("Accept", true) || key.equals("Accept-Language", true) || key.equals("Origin", true)) {
+                                setRequestProperty(key, headerValue)
+                            }
+                        }
                     }
                     try {
                         val code = connection.responseCode
@@ -234,6 +243,14 @@ class BrowserExtractActivity : Activity() {
                                 if (!isFinishing && !isDestroyed) {
                                     selectedMediaUrl = finalUrl
                                     selectedMediaMime = if (mime.startsWith("video/")) mime else "video/mp4"
+                                    selectedRequestHeaders = buildMap {
+                                        put("User-Agent", userAgent)
+                                        if (pageReferer.isNotBlank()) put("Referer", pageReferer)
+                                        if (!cookieHeader.isNullOrBlank()) put("Cookie", cookieHeader)
+                                        observedHeaders.forEach { (key, value) ->
+                                            if (key.equals("Accept", true) || key.equals("Accept-Language", true) || key.equals("Origin", true)) put(key, value)
+                                        }
+                                    }
                                     downloadButton.isEnabled = true
                                     status.text = "已验证视频文件（$selectedMediaMime），可以下载。"
                                 }
@@ -302,8 +319,13 @@ class BrowserExtractActivity : Activity() {
                     Environment.DIRECTORY_MOVIES,
                     "VideoStudio/${System.currentTimeMillis()}_$fileName"
                 )
-            if (page.isNotBlank()) request.addRequestHeader("Referer", page)
-            CookieManager.getInstance().getCookie(media)?.let {
+            selectedRequestHeaders.forEach { (key, value) ->
+                if (!key.equals("User-Agent", true) && !key.equals("Referer", true) && !key.equals("Cookie", true)) request.addRequestHeader(key, value)
+            }
+            selectedRequestHeaders.entries.firstOrNull { it.key.equals("Referer", true) }?.value?.let { request.addRequestHeader("Referer", it) }
+                ?: if (page.isNotBlank()) request.addRequestHeader("Referer", page)
+            selectedRequestHeaders.entries.firstOrNull { it.key.equals("Cookie", true) }?.value?.let { request.addRequestHeader("Cookie", it) }
+                ?: CookieManager.getInstance().getCookie(media)?.let {
                 if (it.isNotBlank()) request.addRequestHeader("Cookie", it)
             }
             val manager = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager

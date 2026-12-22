@@ -88,7 +88,14 @@ object HlsStreamDownloader {
                 BufferedOutputStream(raw).use { output ->
                     if (initUri != null) copyUrl(initUri, headers, credentialHost, output)
                     segments.forEachIndexed { index, segment ->
-                        copyUrl(segment, headers, credentialHost, output)
+                        try {
+                            copyUrl(segment, headers, credentialHost, output)
+                        } catch (e: Exception) {
+                            throw IllegalStateException(
+                                "第 ${index + 1}/${segments.size} 个视频分段下载失败：${e.message ?: "网络错误"}",
+                                e
+                            )
+                        }
                         onProgress(index + 1, segments.size)
                     }
                     output.flush()

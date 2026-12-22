@@ -28,6 +28,7 @@ import android.widget.Toast
 
 class MainActivity : Activity() {
     private val pickVideoRequest = 2001
+    private val pickLocalRequest = 2003
     private val storagePermissionRequest = 2002
     private var pendingDownloadUrl: String? = null
     private lateinit var linkInput: EditText
@@ -242,7 +243,7 @@ class MainActivity : Activity() {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = mime
         }
-        startActivity(intent)
+        startActivityForResult(intent, pickLocalRequest)
     }
 
     private fun pageRoot(): LinearLayout = LinearLayout(this).apply {
@@ -375,6 +376,18 @@ class MainActivity : Activity() {
             val uri = data?.data ?: return
             try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
             startActivity(Intent(this, WatermarkEditorActivity::class.java).apply { data = uri; addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) })
+        }        if (requestCode == pickLocalRequest && resultCode == RESULT_OK) {
+            val uri = data?.data ?: return
+            try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
+            val mime = contentResolver.getType(uri) ?: "*/*"
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(uri, mime)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                })
+            } catch (_: Exception) {
+                Toast.makeText(this, "手机没有可打开此文件的应用。", Toast.LENGTH_LONG).show()
+            }
         }
     }
 }

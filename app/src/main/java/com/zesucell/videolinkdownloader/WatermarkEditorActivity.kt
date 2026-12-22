@@ -104,6 +104,20 @@ class WatermarkEditorActivity : Activity() {
         }
 
         val regionButtons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        regionButtons.addView(toolButton("自动扫描") {
+            info.text = "正在本地扫描视频文字区域…";
+            LocalTextScanner.scan(this, uri, object : LocalTextScanner.Callback {
+                override fun onProgress(current: Int, total: Int) {
+                    info.text = "本地文字扫描：$current / $total 帧"
+                }
+                override fun onCompleted(candidates: List<LocalTextScanner.Candidate>) {
+                    overlay.addRegions(candidates.map { it.bounds })
+                    info.text = if (candidates.isEmpty()) "没有找到稳定的文字候选区域。可以手动添加遮挡。" else
+                        "找到 ${candidates.size} 个文字候选区域。请逐个检查，删除字幕等误识别区域。"
+                }
+                override fun onError(message: String) { info.text = "扫描失败：$message" }
+            })
+        }, weightParams())
         regionButtons.addView(toolButton("＋ 添加区域") {
             overlay.addRegion()
             info.text = "已添加遮挡区域。拖动矩形调整位置。"
@@ -210,6 +224,14 @@ class WatermarkEditorActivity : Activity() {
         }
 
         fun snapshot(): List<RectF> = regions.map { RectF(it) }
+
+        fun addRegions(items: List<RectF>) {
+            items.forEach { candidate ->
+                regions.add(RectF(candidate))
+            }
+            selected = if (regions.isEmpty()) -1 else regions.lastIndex
+            invalidate()
+        }
 
         fun removeSelected(): Boolean {
             if (selected !in regions.indices) return false

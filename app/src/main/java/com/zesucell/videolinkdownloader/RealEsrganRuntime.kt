@@ -1,6 +1,7 @@
 package com.zesucell.videolinkdownloader
 
 import android.content.Context
+import android.graphics.BitmapFactory
 import android.os.Build
 import java.io.BufferedInputStream
 import java.io.File
@@ -304,18 +305,14 @@ object RealEsrganRuntime {
                     check(!upscaleCancelled.get()) { "已取消 AI 超分处理。" }
                     output.delete()
                     runProcess(common + listOf("-g", "0"))
-                    if (!output.isFile || output.length() == 0L) {
-                        throw IllegalStateException("Vulkan 未生成有效结果")
-                    }
+                    verifyOutputImage(output, "Vulkan")
                 }
                 if (upscaleCancelled.get()) throw InterruptedException("已取消 AI 超分处理。")
                 val backend = if (gpu.isSuccess) "Vulkan GPU" else {
                     output.delete()
                     check(!upscaleCancelled.get()) { "已取消 AI 超分处理。" }
                     runProcess(common + listOf("-g", "-1"))
-                    if (!output.isFile || output.length() == 0L) {
-                        throw IllegalStateException("CPU 模式没有生成有效结果")
-                    }
+                    verifyOutputImage(output, "CPU")
                     "CPU fallback"
                 }
                 callback.onComplete(output, backend)
@@ -326,6 +323,21 @@ object RealEsrganRuntime {
                 activeProcess = null
                 upscaleBusy.set(false)
             }
+        }
+    }
+
+    private fun verifyOutputImage(file: File, backend: String) {
+        if (!file.isFile || file.length() <= 0L) {
+            throw IllegalStateException("$backend 模式没有生成有效结果")
+        }
+        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.absolutePath, options)
+        if (options.outWidth <= 0 || options.outHeight <= 0) {
+            throw IllegalStateException("$backend 模式生成的图片无法识别")
+        }
+        val pixels = options.outWidth.toLong() * options.outHeight.toLong()
+        if (pixels > 100_000_000L) {
+            throw IllegalStateException("AI 超分结果分辨率过高，已阻止加载以避免内存不足")
         }
     }
 

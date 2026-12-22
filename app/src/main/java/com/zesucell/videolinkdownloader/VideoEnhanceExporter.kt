@@ -76,7 +76,7 @@ object VideoEnhanceExporter {
                                 if (cancelRequested) throw ExportCancelledException()
                             }
                             if (cancelRequested) {
-                                app.contentResolver.delete(saved, null, null)
+                                discardPublished(app, saved)
                                 throw ExportCancelledException()
                             }
                             output.delete()
@@ -122,6 +122,11 @@ object VideoEnhanceExporter {
     }
 
     private class ExportCancelledException : Exception()
+
+    private fun discardPublished(context: Context, uri: Uri) {
+        if (uri.scheme == "content") context.contentResolver.delete(uri, null, null)
+        else uri.path?.let { File(it).delete() }
+    }
 
     private fun publish(context: Context, source: File, checkCancelled: () -> Unit): Uri {
         if (!source.isFile || source.length() <= 0L) {

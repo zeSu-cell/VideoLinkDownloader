@@ -399,9 +399,10 @@ object VideoFrameMiGanRepair {
                     workingFrame = next
                 }
                 check(!cancelled.get()) { "已取消 MI-GAN 修复。" }
-                repaired = workingFrame
+                val finalFrame = workingFrame ?: throw IllegalStateException("MI-GAN 修复没有生成有效画面")
+                repaired = finalFrame
                 workingFrame = null
-                val saved = saveImage(app, repaired) { cancelled.get() }
+                val saved = saveImage(app, finalFrame) { cancelled.get() }
                 if (cancelled.get()) {
                     discardSavedImage(app, saved)
                     throw InterruptedException("已取消 MI-GAN 修复。")

@@ -174,56 +174,72 @@ class BrowserExtractActivity : Activity() {
     private fun observeCandidate(raw: String) {
         val value = raw.trim()
         if (!isPotentialVideoRequest(value) || !validatingUrls.add(value)) return
-        // Capture WebView state on the UI thread. Accessing WebView settings/URL from
-        // this worker thread can throw and silently prevent every candidate from validating.
-        val userAgent = webView.settings.userAgentString.ifBlank { USER_AGENT }
-        val pageReferer = webView.url.orEmpty()
-        val cookieHeader = CookieManager.getInstance().getCookie(value)
-        Thread {
-            try {
-                val connection = (URL(value).openConnection() as java.net.HttpURLConnection).apply {
-                    instanceFollowRedirects = true
-                    connectTimeout = 7000
-                    readTimeout = 9000
-                    requestMethod = "GET"
-                    setRequestProperty("Range", "bytes=0-15")
-                    setRequestProperty("User-Agent", userAgent)
-                    if (pageReferer.isNotBlank()) setRequestProperty("Referer", pageReferer)
-                    if (!cookieHeader.isNullOrBlank()) setRequestProperty("Cookie", cookieHeader)
-                }
-                try {
-                    val code = connection.responseCode
-                    if (code !in 200..299 && code != 206) return@Thread
-                    val mime = connection.contentType.orEmpty().substringBefore(';').trim().lowercase()
-                    val path = Uri.parse(connection.url.toString()).lastPathSegment.orEmpty().lowercase()
-                    if (path.endsWith(".m3u8") || path.endsWith(".mpd") ||
-                        path.endsWith(".ts") || path.endsWith(".m4s") ||
-                        mime.contains("mpegurl") || mime.contains("dash+xml") ||
-                        mime == "video/mp2t" || mime == "video/iso.segment") return@Thread
-                    val bytes = connection.inputStream.use { input ->
-                        val buffer = ByteArray(16)
-                        val count = input.read(buffer)
-                        if (count > 0) buffer.copyOf(count) else byteArrayOf()
-                    }
-                    val isMp4 = bytes.size >= 8 &&
-                        String(bytes, 4, 4, Charsets.US_ASCII) == "ftyp"
-                    if (mime == "video/mp4" || mime.startsWith("video/") || isMp4) {
-                        val finalUrl = connection.url.toString()
-                        runOnUiThread {
-                            selectedMediaUrl = finalUrl
-                            downloadButton.isEnabled = true
-                            status.text = "已验证视频流，可以下载。"
-                        }
-                    }
-                } finally {
-                    connection.disconnect()
-                }
-            } catch (_: Exception) {
-                // Candidate may be expired, login-protected, or blocked by the platform.
-            } finally {
+
+        // JavaScriptInterface callbacks may arrive on a WebView bridge thread. Capture
+        // WebView state only on the main thread, then perform all network I/O off-thread.
+        handler.post {
+            if (isFinishing || isDestroyed || !::webView.isInitialized) {
                 validatingUrls.remove(value)
+                return@post
             }
-        }.start()
+            val userAgent = webView.settings.userAgentString.ifBlank { USER_AGENT }
+            val pageReferer = webView.url.orEmpty()
+            val cookieHeader = CookieManager.getInstance().getCookie(value)
+            Thread {
+                try {
+                    val connection = (URL(value).openConnection() as java.net.HttpURLConnection).apply {
+                        instanceFollowRedirects = true
+                        connectTimeout = 7000
+                        readTimeout = 9000
+                        requestMethod = "GET"
+                        setRequestProperty("Range", "bytes=0-15")
+                        setRequestProperty("User-Agent", userAgent)
+                        if (pageReferer.isNotBlank()) setRequestProperty("Referer", pageReferer)
+                        if (!cookieHeader.isNullOrBlank()) setRequestProperty("Cookie", cookieHeader)
+                    }
+                    try {
+                        val code = connection.responseCode
+                        if (code !in 200..299 && code != 206) return@Thread
+                        val mime = connection.contentType.orEmpty().substringBefore(';').trim().lowercase()
+                        val path = Uri.parse(connection.url.toString()).lastPathSegment.orEmpty().lowercase()
+                        if (path.endsWith(".m3u8") || path.endsWith(".mpd") ||
+                            path.endsWith(".ts") || path.endsWith(".m4s") ||
+                            mime.contains("mpegurl") || mime.contains("dash+xml") ||
+                            mime == "video/mp2t" || mime == "video/iso.segment") {
+                            runOnUiThread {
+                                if (selectedMediaUrl == null) {
+                                    status.text = "检测到分段视频流，当前版本暂不支持合并；继续尝试查找完整视频文件。"
+                                }
+                            }
+                            return@Thread
+                        }
+                        val bytes = connection.inputStream.use { input ->
+                            val buffer = ByteArray(16)
+                            val count = input.read(buffer)
+                            if (count > 0) buffer.copyOf(count) else byteArrayOf()
+                        }
+                        val isMp4 = bytes.size >= 8 &&
+                            String(bytes, 4, 4, Charsets.US_ASCII) == "ftyp"
+                        if (mime == "video/mp4" || mime.startsWith("video/") || isMp4) {
+                            val finalUrl = connection.url.toString()
+                            runOnUiThread {
+                                if (!isFinishing && !isDestroyed) {
+                                    selectedMediaUrl = finalUrl
+                                    downloadButton.isEnabled = true
+                                    status.text = "已验证视频文件，可以下载。"
+                                }
+                            }
+                        }
+                    } finally {
+                        connection.disconnect()
+                    }
+                } catch (_: Exception) {
+                    // Candidate may be expired, login-protected, or blocked by the platform.
+                } finally {
+                    validatingUrls.remove(value)
+                }
+            }.start()
+        }
     }
 
     private fun isPotentialVideoRequest(value: String): Boolean {

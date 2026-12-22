@@ -45,11 +45,9 @@ object LocalTextScanner {
         val main = Handler(Looper.getMainLooper())
         worker.execute {
             val retriever = MediaMetadataRetriever()
-            var chinese: com.google.mlkit.vision.text.TextRecognizer? = null
-            var latin: com.google.mlkit.vision.text.TextRecognizer? = null
+            val chinese = TextRecognition.getClient(ChineseTextRecognizerOptions.Builder().build())
+            val latin = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
             try {
-                chinese = TextRecognition.getClient(ChineseTextRecognizerOptions.Builder().build())
-                latin = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
                 retriever.setDataSource(context.applicationContext, uri)
                 val durationMs = retriever.extractMetadata(
                     MediaMetadataRetriever.METADATA_KEY_DURATION
@@ -158,8 +156,8 @@ object LocalTextScanner {
                 }
             } finally {
                 try { retriever.release() } catch (_: Exception) { }
-                try { chinese?.close() } catch (_: Exception) { }
-                try { latin?.close() } catch (_: Exception) { }
+                try { chinese.close() } catch (_: Exception) { }
+                try { latin.close() } catch (_: Exception) { }
                 worker.shutdown()
             }
         }

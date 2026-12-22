@@ -459,6 +459,7 @@ class MainActivity : Activity() {
                         DownloadManager.ERROR_DEVICE_NOT_FOUND -> "存储设备不可用（1007）"
                         DownloadManager.ERROR_CANNOT_RESUME -> "下载无法续传（1008）"
                         DownloadManager.ERROR_FILE_ALREADY_EXISTS -> "目标文件已存在（1009）"
+                        in 400..599 -> "服务器拒绝下载，HTTP 状态码：$reason"
                         else -> "下载失败，系统原因码：$reason"
                     }
                     status == DownloadManager.STATUS_PAUSED -> when (reason) {
@@ -498,8 +499,13 @@ class MainActivity : Activity() {
                 if (reasonLabel.isNotBlank()) {
                     card.addView(text(reasonLabel, 12f, if (status == DownloadManager.STATUS_FAILED) Color.rgb(190, 65, 65) else muted)
                         .apply { setPadding(0, 0, 0, dp(8)) }, params())
-                    Diagnostics.record(this, "系统下载管理器", if (status == DownloadManager.STATUS_FAILED) "下载失败原因" else "下载暂停原因",
-                        "任务ID=$id；原因码=$reason；$reasonLabel")
+                    Diagnostics.recordDownloadManagerStateOnce(
+                        this,
+                        id,
+                        status,
+                        reason,
+                        if (status == DownloadManager.STATUS_FAILED) "下载失败：$reasonLabel" else "下载暂停：$reasonLabel"
+                    )
                 }
                 val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
                 if (status == DownloadManager.STATUS_SUCCESSFUL && id >= 0L) {

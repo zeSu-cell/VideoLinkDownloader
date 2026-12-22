@@ -78,6 +78,7 @@ class BrowserExtractActivity : Activity() {
                     val target = request?.url ?: return false
                     val scheme = target.scheme?.lowercase().orEmpty()
                     if (scheme in listOf("http", "https", "about", "blob", "data")) return false
+                    Diagnostics.record(this@BrowserExtractActivity, "网页跳转", "拦截不支持的 URL scheme", scheme)
                     status.text = if (scheme == "snssdk1128") "已拦截抖音 App 内部跳转，继续留在网页识别页面。" else "已拦截不支持的网页跳转协议：$scheme"
                     return true
                 }
@@ -92,6 +93,7 @@ class BrowserExtractActivity : Activity() {
                 }
 
                 override fun onPageFinished(view: WebView?, url: String?) {
+                    Diagnostics.record(this@BrowserExtractActivity, "动态识别", "作品网页加载完成")
                     status.text = "页面已加载。请点击播放视频，应用会同时检测播放器和网络媒体请求。"
                     scanPage()
                 }
@@ -251,6 +253,7 @@ class BrowserExtractActivity : Activity() {
                     }
                 }
             } catch (e: Exception) {
+                Diagnostics.record(this, "HLS 下载", "下载或合并失败", "${e.javaClass.simpleName}: ${e.message}")
                 runOnUiThread {
                     if (!isFinishing && !isDestroyed) {
                         status.text = "HLS 下载失败：${e.message ?: "未知错误"}"
@@ -355,14 +358,16 @@ class BrowserExtractActivity : Activity() {
                                         }
                                     }
                                     downloadButton.isEnabled = true
-                                    status.text = "已验证视频文件（$selectedMediaMime），可以下载。"
+                                    Diagnostics.record(this@BrowserExtractActivity, "动态识别", "已验证可下载视频源", "MIME=$selectedMediaMime")
+                        status.text = "已验证视频文件（$selectedMediaMime），可以下载。"
                                 }
                             }
                         }
                     } finally {
                         connection.disconnect()
                     }
-                } catch (_: Exception) {
+                } catch (e: Exception) {
+                    Diagnostics.record(this@BrowserExtractActivity, "动态识别-验证视频源", "候选视频源验证失败", "${e.javaClass.simpleName}: ${e.message}; URL=$value")
                     // Candidate may be expired, login-protected, or blocked by the platform.
                 } finally {
                     validatingUrls.remove(value)
@@ -431,10 +436,12 @@ class BrowserExtractActivity : Activity() {
                 if (it.isNotBlank()) request.addRequestHeader("Cookie", it)
             }
             val manager = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-            manager.enqueue(request)
+            val downloadId = manager.enqueue(request)
+            Diagnostics.record(this, "动态识别-下载", "系统下载任务已创建", "DownloadManager ID=$downloadId; MIME=$selectedMediaMime")
             Toast.makeText(this, "下载任务已加入队列", Toast.LENGTH_LONG).show()
             finish()
         } catch (e: Exception) {
+            Diagnostics.record(this, "动态识别-下载", "创建下载任务失败", "${e.javaClass.simpleName}: ${e.message}")
             status.text = "创建下载任务失败：${e.message}"
         }
     }

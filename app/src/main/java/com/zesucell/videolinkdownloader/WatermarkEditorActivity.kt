@@ -183,10 +183,10 @@ class WatermarkEditorActivity : Activity() {
                 this, uri, regions, effectMode, blockSizePx,
                 object : WatermarkExporter.Callback {
                     override fun onCompleted(output: Uri) {
-                        info.text = "导出完成：视频已保存到 Movies/VideoStudio。"
+                        info.text = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) "导出完成：视频已保存到 Movies/VideoStudio。" else "导出完成：视频已保存到应用专属 Movies 文件夹。"
                         Toast.makeText(
                             this@WatermarkEditorActivity,
-                            "处理完成，视频已保存到 Movies/VideoStudio。",
+                            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) "处理完成，视频已保存到 Movies/VideoStudio。" else "处理完成，视频已保存到应用专属 Movies 文件夹。",
                             Toast.LENGTH_LONG
                         ).show()
                     }

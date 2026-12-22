@@ -52,8 +52,8 @@ class MainActivity : Activity() {
         addText(root, "全能视频助手", 28f)
         addText(root, "音频处理 · 视频工具 · 本地优先 AI 模糊", 15f)
         addText(root, "功能入口", 19f)
-        addButton(root, "B站音频提取（原功能迁移中）") {
-            Toast.makeText(this, "正在迁移原 B站音频提取功能，当前版本尚未开放。", Toast.LENGTH_LONG).show()
+        addButton(root, "B站音频提取") {
+            startActivity(Intent(this, BiliAudioActivity::class.java))
         }
         addButton(root, "视频链接下载（开发中）") {
             Toast.makeText(this, "下载模块尚在开发；只支持平台允许访问的内容。", Toast.LENGTH_LONG).show()

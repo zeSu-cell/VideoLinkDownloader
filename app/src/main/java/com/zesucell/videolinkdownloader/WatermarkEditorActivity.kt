@@ -26,7 +26,8 @@ class WatermarkEditorActivity : Activity() {
     private lateinit var overlay: RegionOverlay
     private lateinit var video: VideoView
     private lateinit var info: TextView
-    private var opacity = 100\n    private var scanHandle: LocalTextScanner.ScanHandle? = null
+    private var opacity = 100
+    private var scanHandle: LocalTextScanner.ScanHandle? = null\n    private var scanHandle: LocalTextScanner.ScanHandle? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -105,8 +106,9 @@ class WatermarkEditorActivity : Activity() {
 
         val regionButtons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         regionButtons.addView(toolButton("自动扫描") {
+            scanHandle?.cancel()
             info.text = "正在本地扫描视频文字区域…";
-            LocalTextScanner.scan(this, uri, object : LocalTextScanner.Callback {
+            scanHandle = LocalTextScanner.scan(this, uri, object : LocalTextScanner.Callback {
                 override fun onProgress(current: Int, total: Int) {
                     info.text = "本地文字扫描：$current / $total 帧"
                 }
@@ -202,7 +204,13 @@ class WatermarkEditorActivity : Activity() {
         setOnClickListener { action() }
     }
 
-    override fun onDestroy() {\n        scanHandle?.cancel()\n        scanHandle = null\n        super.onDestroy()\n    }\n\n    override fun onPause() {
+    override fun onDestroy() {\n        scanHandle?.cancel()\n        scanHandle = null\n        super.onDestroy()\n    }\n\n    override fun onDestroy() {
+        scanHandle?.cancel()
+        scanHandle = null
+        super.onDestroy()
+    }
+
+    override fun onPause() {
         super.onPause()
         if (::video.isInitialized && video.isPlaying) video.pause()
     }

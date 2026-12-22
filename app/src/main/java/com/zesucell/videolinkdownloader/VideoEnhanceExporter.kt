@@ -19,6 +19,7 @@ import androidx.media3.transformer.Transformer
 import androidx.media3.transformer.ProgressHolder
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.Executors
 
 /** Full-video local GPU enhancement using a conservative sharpening/contrast shader. */
 @OptIn(UnstableApi::class)
@@ -30,6 +31,7 @@ object VideoEnhanceExporter {
 
     }
     private val busy = AtomicBoolean(false)
+    private val publishExecutor = Executors.newSingleThreadExecutor()
     @Volatile private var activeTransformer: Transformer? = null
     @Volatile private var cancelRequested = false
     private val progressHandler = Handler(Looper.getMainLooper())
@@ -65,17 +67,18 @@ object VideoEnhanceExporter {
             val item = EditedMediaItem.Builder(MediaItem.fromUri(source)).setEffects(effects).build()
             val transformer = Transformer.Builder(app).addListener(object : Transformer.Listener {
                 override fun onCompleted(composition: androidx.media3.transformer.Composition, exportResult: ExportResult) {
-                    try {
-                        val saved = publish(app, output)
-                        stopProgressPolling()
-                        output.delete()
-                        busy.set(false)
-                        main.post { callback.onProgress(100); callback.onCompleted(saved) }
-                    } catch (error: Exception) {
-                        stopProgressPolling()
-                        output.delete()
-                        busy.set(false)
-                        main.post { callback.onError(error.message ?: "保存增强视频失败。") }
+                    stopProgressPolling()
+                    publishExecutor.execute {
+                        try {
+                            val saved = publish(app, output)
+                            output.delete()
+                            busy.set(false)
+                            main.post { callback.onProgress(100); callback.onCompleted(saved) }
+                        } catch (error: Exception) {
+                            output.delete()
+                            busy.set(false)
+                            main.post { callback.onError(error.message ?: "保存增强视频失败。") }
+                        }
                     }
                 }
                 override fun onError(composition: androidx.media3.transformer.Composition, exportResult: ExportResult, exportException: ExportException) {

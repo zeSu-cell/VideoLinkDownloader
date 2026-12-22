@@ -322,8 +322,12 @@ class BrowserExtractActivity : Activity() {
                     }
                     try {
                         val code = connection.responseCode
-                        if (code !in 200..299 && code != 206) return@Thread
+                        if (code !in 200..299 && code != 206) {
+                            Diagnostics.record(this@BrowserExtractActivity, "动态识别-验证视频源", "候选源返回非成功 HTTP 状态", "HTTP=$code; MIME=${connection.contentType.orEmpty()}; URL=$value")
+                            return@Thread
+                        }
                         val mime = connection.contentType.orEmpty().substringBefore(';').trim().lowercase()
+                        val contentLength = connection.getHeaderFieldLong("Content-Length", -1L)
                         val path = Uri.parse(connection.url.toString()).lastPathSegment.orEmpty().lowercase()
                         if (path.endsWith(".m3u8") || path.endsWith(".mpd") ||
                             path.endsWith(".ts") || path.endsWith(".m4s") ||
@@ -362,6 +366,13 @@ class BrowserExtractActivity : Activity() {
                         status.text = "已验证视频文件（$selectedMediaMime），可以下载。"
                                 }
                             }
+                        } else {
+                            Diagnostics.record(
+                                this@BrowserExtractActivity,
+                                "动态识别-验证视频源",
+                                "候选资源不是可识别的视频文件",
+                                "HTTP=$code; MIME=$mime; ContentLength=$contentLength; URL=$value"
+                            )
                         }
                     } finally {
                         connection.disconnect()

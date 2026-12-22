@@ -23,10 +23,8 @@ object GlassUi {
         }
     }
 
-    fun page(context: Context) = GradientDrawable(
-        GradientDrawable.Orientation.TL_BR,
-        intArrayOf(Color.rgb(239, 244, 252), Color.rgb(229, 237, 249), Color.rgb(246, 248, 253))
-    )
+    fun page(context: Context): android.graphics.drawable.Drawable =
+        ScenicBackgroundDrawable(context)
 
     fun button(context: Context): GradientDrawable {
         val d = context.resources.displayMetrics.density

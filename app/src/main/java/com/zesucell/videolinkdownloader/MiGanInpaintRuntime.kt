@@ -78,9 +78,9 @@ object MiGanInpaintRuntime {
                 imageInfo?.type == OnnxJavaType.UINT8 &&
                 maskInfo?.type == OnnxJavaType.UINT8 &&
                 outputInfo?.type == OnnxJavaType.UINT8 &&
-                imageShape?.size == 4 && imageShape[0] == 1L && imageShape[1] == 3L &&
-                maskShape?.size == 4 && maskShape[0] == 1L && maskShape[1] == 1L &&
-                outputShape?.size == 4 && outputShape[0] == 1L && outputShape[1] == 3L
+                imageShape?.size == 4 && imageShape.getOrNull(0) == 1L && imageShape.getOrNull(1) == 3L &&
+                maskShape?.size == 4 && maskShape.getOrNull(0) == 1L && maskShape.getOrNull(1) == 1L &&
+                outputShape?.size == 4 && outputShape.getOrNull(0) == 1L && outputShape.getOrNull(1) == 3L
             if (!contractValid) {
                 loaded.close()
                 throw IllegalStateException(

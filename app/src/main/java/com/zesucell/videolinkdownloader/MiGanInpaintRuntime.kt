@@ -401,7 +401,11 @@ object VideoFrameMiGanRepair {
                 check(!cancelled.get()) { "已取消 MI-GAN 修复。" }
                 repaired = workingFrame
                 workingFrame = null
-                val saved = saveImage(app, repaired)
+                val saved = saveImage(app, repaired) { cancelled.get() }
+                if (cancelled.get()) {
+                    discardSavedImage(app, saved)
+                    throw InterruptedException("已取消 MI-GAN 修复。")
+                }
                 main.post { callback.onCompleted(saved) }
             } catch (error: Exception) {
                 main.post {
@@ -417,7 +421,17 @@ object VideoFrameMiGanRepair {
         }
     }
 
-    private fun saveImage(context: Context, bitmap: Bitmap): Uri {
+    private fun discardSavedImage(context: Context, uri: Uri) {
+        if (uri.scheme == "content") context.contentResolver.delete(uri, null, null)
+        else uri.path?.let { File(it).delete() }
+    }
+
+    private fun saveImage(
+        context: Context,
+        bitmap: Bitmap,
+        isCancelled: () -> Boolean
+    ): Uri {
+        if (isCancelled()) throw InterruptedException("已取消 MI-GAN 修复。")
         val name = "VideoStudio_MIGAN_repair_${System.currentTimeMillis()}.jpg"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val values = ContentValues().apply {
@@ -436,6 +450,7 @@ object VideoFrameMiGanRepair {
                         throw IllegalStateException("图片编码失败")
                     }
                 } ?: throw IllegalStateException("无法写入图片")
+                if (isCancelled()) throw InterruptedException("已取消 MI-GAN 修复。")
                 resolver.update(uri, ContentValues().apply {
                     put(MediaStore.Images.Media.IS_PENDING, 0)
                 }, null, null)
@@ -451,11 +466,17 @@ object VideoFrameMiGanRepair {
             throw IllegalStateException("无法创建图片目录")
         }
         val file = File(directory, name)
-        FileOutputStream(file).use { output ->
-            if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 95, output)) {
-                throw IllegalStateException("图片编码失败")
+        try {
+            FileOutputStream(file).use { output ->
+                if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 95, output)) {
+                    throw IllegalStateException("图片编码失败")
+                }
             }
+            if (isCancelled()) throw InterruptedException("已取消 MI-GAN 修复。")
+            return Uri.fromFile(file)
+        } catch (error: Exception) {
+            file.delete()
+            throw error
         }
-        return Uri.fromFile(file)
     }
 }

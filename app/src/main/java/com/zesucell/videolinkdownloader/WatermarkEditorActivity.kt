@@ -322,7 +322,7 @@ class WatermarkEditorActivity : Activity() {
         }
         root.addView(resolutionButton, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 44).apply { topMargin = 6 })
         root.addView(TextView(this).apply {
-            text = "尺寸缩放不会凭空生成真实细节。AI 超分模型正在评估适合 Android 本地运行的集成方案。"
+            text = "Real-ESRGAN 本地 AI 超分已接入当前画面处理；整段视频逐帧 AI 超分仍在开发。尺寸缩放本身不会凭空生成真实细节。"
             textSize = 11f
             setTextColor(Color.rgb(105, 117, 138))
             setPadding(0, 5, 0, 8)
@@ -385,7 +385,7 @@ class WatermarkEditorActivity : Activity() {
         })
         root.addView(toolButton("AI 超分当前画面（4倍）") {
             if (!RealEsrganRuntime.isInstalled(this)) {
-                Toast.makeText(this, "请先返回首页安装本地 AI 超分引擎。", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, "请先在本页面安装本地 AI 超分引擎。", Toast.LENGTH_LONG).show()
                 return@toolButton
             }
             val progress = android.app.ProgressDialog(this).apply {

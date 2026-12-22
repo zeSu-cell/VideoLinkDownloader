@@ -121,10 +121,7 @@ class MainActivity : Activity() {
         statusText = text("准备就绪。视频默认在本地处理；联网增强前会单独征求确认。", 12f, muted)
         statusText.setPadding(dp(2), dp(12), dp(2), dp(8))
         root.addView(statusText, params())
-        root.addView(text("首页        任务        我的", 13f, muted).apply {
-            gravity = Gravity.CENTER
-            setPadding(0, dp(18), 0, dp(8))
-        }, params())
+        root.addView(navBar("home"), params().apply { topMargin = dp(16) })
         setContentView(scroll)
     }
 
@@ -180,11 +177,107 @@ class MainActivity : Activity() {
     }
 
     private fun openLocalFiles() {
+        val root = pageRoot()
+        root.addView(text("本地文件", 26f, white, true), params())
+        root.addView(text("通过系统文件选择器安全访问手机文件，不需要授予整个存储空间权限。", 13f, muted)
+            .apply { setPadding(0, dp(8), 0, dp(18)) }, params())
+        root.addView(actionButton("浏览视频文件").apply { setOnClickListener { pickLocal("video/*") } },
+            params().apply { bottomMargin = dp(10) })
+        root.addView(actionButton("浏览音频文件").apply { setOnClickListener { pickLocal("audio/*") } },
+            params().apply { bottomMargin = dp(10) })
+        root.addView(actionButton("浏览所有文件").apply { setOnClickListener { pickLocal("*/*") } },
+            params().apply { bottomMargin = dp(10) })
+        root.addView(text("下载的视频默认保存在 Movies/VideoStudio；B站音频保存在 Music/BiliAudioExtractor。", 12f, muted)
+            .apply { setPadding(0, dp(18), 0, dp(10)) }, params())
+        root.addView(navBar("files"), params())
+        setContentView(root)
+    }
+
+    private fun pickLocal(mime: String) {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
-            type = "*/*"
+            type = mime
         }
         startActivity(intent)
+    }
+
+    private fun pageRoot(): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(22), dp(30), dp(22), dp(22))
+        setBackgroundColor(bg)
+    }
+
+    private fun navBar(active: String): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER
+        val entries = listOf("首页" to "home", "任务" to "tasks", "文件" to "files")
+        entries.forEach { (label, key) ->
+            addView(Button(this@MainActivity).apply {
+                text = label
+                isAllCaps = false
+                textSize = 13f
+                setTextColor(if (active == key) Color.WHITE else muted)
+                background = rounded(if (active == key) Color.rgb(70, 66, 145) else panel, 12)
+                setOnClickListener {
+                    when (key) {
+                        "home" -> showHome()
+                        "tasks" -> showTasks()
+                        else -> openLocalFiles()
+                    }
+                }
+            }, LinearLayout.LayoutParams(0, dp(46), 1f).apply {
+                marginStart = dp(4)
+                marginEnd = dp(4)
+            })
+        }
+    }
+
+    private fun showTasks() {
+        val root = pageRoot()
+        root.addView(text("下载任务", 26f, white, true), params())
+        root.addView(text("系统下载管理器中的任务状态", 13f, muted)
+            .apply { setPadding(0, dp(6), 0, dp(16)) }, params())
+        val manager = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        val query = DownloadManager.Query().setFilterByStatus(
+            DownloadManager.STATUS_PENDING or DownloadManager.STATUS_RUNNING or
+                DownloadManager.STATUS_PAUSED or DownloadManager.STATUS_SUCCESSFUL or
+                DownloadManager.STATUS_FAILED
+        )
+        val cursor = manager.query(query)
+        var count = 0
+        cursor?.use {
+            while (it.moveToNext()) {
+                count++
+                val titleIndex = it.getColumnIndex(DownloadManager.COLUMN_TITLE)
+                val statusIndex = it.getColumnIndex(DownloadManager.COLUMN_STATUS)
+                val doneIndex = it.getColumnIndex(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)
+                val totalIndex = it.getColumnIndex(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)
+                val title = if (titleIndex >= 0) it.getString(titleIndex) ?: "下载文件" else "下载文件"
+                val status = if (statusIndex >= 0) it.getInt(statusIndex) else -1
+                val done = if (doneIndex >= 0) it.getLong(doneIndex) else 0L
+                val total = if (totalIndex >= 0) it.getLong(totalIndex) else -1L
+                val statusLabel = when (status) {
+                    DownloadManager.STATUS_PENDING -> "等待中"
+                    DownloadManager.STATUS_RUNNING -> "下载中"
+                    DownloadManager.STATUS_PAUSED -> "已暂停"
+                    DownloadManager.STATUS_SUCCESSFUL -> "已完成"
+                    DownloadManager.STATUS_FAILED -> "失败"
+                    else -> "状态未知"
+                }
+                val progress = if (total > 0) " · " + (done * 100 / total).coerceIn(0, 100) + "%" else ""
+                root.addView(text(title + "\n" + statusLabel + progress, 14f, white)
+                    .apply {
+                        background = rounded(panel, 14)
+                        setPadding(dp(14), dp(12), dp(14), dp(12))
+                    }, params().apply { bottomMargin = dp(8) })
+            }
+        }
+        if (count == 0) root.addView(text("暂时没有下载任务。", 14f, muted)
+            .apply { setPadding(0, dp(20), 0, dp(20)) }, params())
+        root.addView(actionButton("刷新任务").apply { setOnClickListener { showTasks() } },
+            params().apply { topMargin = dp(10) })
+        root.addView(navBar("tasks"), params().apply { topMargin = dp(20) })
+        setContentView(root)
     }
 
     private fun showEditorIntro(uri: Uri) {

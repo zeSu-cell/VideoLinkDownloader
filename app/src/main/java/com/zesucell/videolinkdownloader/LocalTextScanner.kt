@@ -136,8 +136,32 @@ object LocalTextScanner {
                                 val union = a.width() * a.height() + b.width() * b.height() - intersection
                                 return if (union > 0f) intersection / union else 0f
                             }
+                            fun textSimilarity(a: String, b: String): Float {
+                                if (a.isEmpty() || b.isEmpty()) return 0f
+                                if (a == b) return 1f
+                                if (min(a.length, b.length) < 3) return 0f
+                                val previous = IntArray(b.length + 1) { it }
+                                val current = IntArray(b.length + 1)
+                                for (i in a.indices) {
+                                    current[0] = i + 1
+                                    for (j in b.indices) {
+                                        val cost = if (a[i] == b[j]) 0 else 1
+                                        current[j + 1] = minOf(
+                                            current[j] + 1,
+                                            previous[j + 1] + 1,
+                                            previous[j] + cost
+                                        )
+                                    }
+                                    for (j in previous.indices) previous[j] = current[j]
+                                }
+                                val distance = previous[b.length]
+                                return 1f - distance.toFloat() / max(a.length, b.length)
+                            }
                             val currentText = normalizedText(text)
                             val match = candidates.mapNotNull { candidate ->
+                                // A track may only receive one detection per sampled frame. This also
+                                // prevents Chinese and Latin OCR passes from duplicating the same box.
+                                if (candidate.lastSample == sample) return@mapNotNull null
                                 val previous = candidate.observations.lastOrNull()?.bounds ?: candidate.bounds
                                 val previousX = (previous.left + previous.right) / 2f
                                 val previousY = (previous.top + previous.bottom) / 2f
@@ -146,13 +170,17 @@ object LocalTextScanner {
                                     (centerY - previousY).toDouble()
                                 ).toFloat()
                                 val previousText = normalizedText(candidate.sampleText)
-                                val sameText = currentText.isNotEmpty() &&
-                                    previousText.contains(currentText.take(24))
+                                val similarity = textSimilarity(currentText, previousText)
                                 val iou = overlap(previous, bounds)
+                                val sizeRatio = (bounds.width() * bounds.height()) /
+                                    (previous.width() * previous.height()).coerceAtLeast(0.00001f)
+                                val similarGeometry = sizeRatio in 0.45f..2.2f
                                 val score = when {
-                                    sameText && distance < 0.20f -> distance
-                                    iou >= 0.08f -> 0.25f - iou
-                                    distance < 0.025f -> 0.5f + distance
+                                    similarity >= 0.60f && distance < 0.24f && similarGeometry ->
+                                        1f - similarity + distance * 0.15f
+                                    iou >= 0.30f && similarGeometry -> 1.5f - iou
+                                    currentText.isEmpty() && previousText.isEmpty() &&
+                                        distance < 0.025f && similarGeometry -> 2f + distance
                                     else -> null
                                 }
                                 score?.let { candidate to it }

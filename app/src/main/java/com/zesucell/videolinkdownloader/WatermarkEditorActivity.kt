@@ -124,7 +124,7 @@ class WatermarkEditorActivity : Activity() {
                     info.text = "本地文字扫描：$current / $total 帧"
                 }
                 override fun onCompleted(candidates: List<LocalTextScanner.Candidate>) {
-                    overlay.addRegions(candidates.map { it.bounds })
+                    overlay.addRegions(candidates.map { it.observations.firstOrNull()?.bounds ?: it.bounds })
                     info.text = if (candidates.isEmpty()) "没有找到稳定的文字候选区域。可以手动添加区域。" else
                         "找到 ${candidates.size} 个文字候选区域。请逐个检查，删除字幕等误识别区域。"
                 }

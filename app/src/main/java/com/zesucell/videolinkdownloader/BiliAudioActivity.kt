@@ -46,7 +46,7 @@ class BiliAudioActivity : Activity() {
         root.addView(TextView(this).apply {
             text = "B站音频提取器"
             textSize = 26f
-            setTextColor(android.graphics.Color.WHITE)
+            setTextColor(android.graphics.Color.rgb(39, 49, 69))
         })
         root.addView(TextView(this).apply {
             text = "粘贴 B 站视频链接"
@@ -58,8 +58,8 @@ class BiliAudioActivity : Activity() {
             textSize = 14f
             minLines = 2
             setPadding(18, 14, 18, 14)
-            setTextColor(android.graphics.Color.WHITE)
-            setHintTextColor(0xFFADB9D4.toInt())
+            setTextColor(android.graphics.Color.rgb(39, 49, 69))
+            setHintTextColor(0xFF75839B.toInt())
             background = GlassUi.field(this@BiliAudioActivity)
         }
         root.addView(linkInput, matchWidth())

@@ -190,6 +190,13 @@ object LocalTextScanner {
                                 // A track may only receive one detection per sampled frame. This also
                                 // prevents Chinese and Latin OCR passes from duplicating the same box.
                                 if (candidate.lastSample == sample) return@mapNotNull null
+                                // Do not reconnect an old detection after a long disappearance:
+                                // otherwise an unrelated overlay at a similar position can be
+                                // mistaken for the same moving watermark and interpolated across
+                                // a large part of the video.
+                                if (candidate.lastSample >= 0 && sample - candidate.lastSample > 2) {
+                                    return@mapNotNull null
+                                }
                                 val previous = candidate.observations.lastOrNull()?.bounds ?: candidate.bounds
                                 val previousX = (previous.left + previous.right) / 2f
                                 val previousY = (previous.top + previous.bottom) / 2f

@@ -17,11 +17,8 @@ object ShareLinkResolver {
         val matcher = urlPattern.matcher(text)
         while (matcher.find()) {
             val candidate = matcher.group().trim().trimEnd(')', ']', '}', '，', ',', '。', ';')
-            if (Uri.parse(candidate).host?.contains("douyin.com", true) == true ||
-                Uri.parse(candidate).host?.contains("iesdouyin.com", true) == true ||
-                candidate.matches(Regex("https?://.+\\.(mp4|m4v|mov)(\\?.*)?", RegexOption.IGNORE_CASE))) {
-                return candidate
-            }
+            val parsed = Uri.parse(candidate)
+            if (parsed.scheme in listOf("http", "https") && !parsed.host.isNullOrBlank()) return candidate
         }
         return null
     }
@@ -63,7 +60,7 @@ object ShareLinkResolver {
 
         val candidates = LinkedHashSet<String>()
         // Douyin SSR commonly embeds the playable stream in its hydration JSON.
-        val scriptBodies = Regex("""<script[^>]*>(.*?)</script>""", RegexOption.IGNORE_CASE or RegexOption.DOT_MATCHES_ALL)
+        val scriptBodies = Regex("""<script[^>]*>(.*?)</script>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
             .findAll(html).map { it.groupValues[1] }
         for (body in scriptBodies) {
             val jsonText = body.trim()
@@ -134,7 +131,7 @@ object ShareLinkResolver {
             val mime = connection.contentType.orEmpty().lowercase()
             val bytes = connection.inputStream.use { input -> ByteArray(32).also { input.read(it) } }
             val isMp4 = bytes.size >= 8 && String(bytes, 4, 4, Charsets.US_ASCII) == "ftyp"
-            if (!mime.startsWith("video/") && !isMp4 && !candidate.lowercase().contains("mime_type=video")) {
+            if (!mime.startsWith("video/") && !isMp4) {
                 throw IllegalStateException("服务器返回的不是视频文件，已取消下载")
             }
             return ResolvedVideo(connection.url.toString(), title, pageUrl)

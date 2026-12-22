@@ -223,6 +223,34 @@ class WatermarkEditorActivity : Activity() {
             setPadding(0, 5, 0, 8)
         })
         root.addView(TextView(this).apply {
+            text = "一键增强整段视频：自动采用保守的清晰度、对比度和色彩优化，保留原视频声音并输出新文件。此功能为本地 GPU 画面增强，不等同于 AI 超分。"
+            textSize = 11f
+            setTextColor(Color.LTGRAY)
+            setPadding(0, 10, 0, 8)
+        })
+        root.addView(toolButton("一键增强整段视频（自动）") {
+            video.pause()
+            val progress = android.app.ProgressDialog(this).apply {
+                setTitle("正在增强整段视频")
+                setMessage("本地 GPU 正在逐帧优化画面，请保持应用打开…")
+                setCancelable(false)
+                show()
+            }
+            VideoEnhanceExporter.export(this, uri, 1, object : VideoEnhanceExporter.Callback {
+                override fun onCompleted(output: Uri) {
+                    progress.dismiss()
+                    info.text = "整段视频画质增强完成，已保存到 Movies/VideoStudio。原视频保持不变。"
+                    Toast.makeText(this@WatermarkEditorActivity, "视频增强完成，已保存新视频。", Toast.LENGTH_LONG).show()
+                }
+                override fun onError(message: String) {
+                    progress.dismiss()
+                    info.text = "视频增强失败：$message"
+                    Toast.makeText(this@WatermarkEditorActivity, message, Toast.LENGTH_LONG).show()
+                }
+            })
+        }.apply { background = GlassUi.button(this@WatermarkEditorActivity) },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 48).apply { topMargin = 4 })
+        root.addView(TextView(this).apply {
             text = "AI 超分当前画面：读取播放头所在帧，使用本地 Real-ESRGAN 放大 4 倍并保存为图片；不会改动原视频。"
             textSize = 11f
             setTextColor(Color.LTGRAY)

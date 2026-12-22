@@ -109,7 +109,7 @@ object WatermarkExporter {
                                     if (cancelRequested) throw ExportCancelledException()
                                 }
                                 if (cancelRequested) {
-                                    appContext.contentResolver.delete(savedUri, null, null)
+                                    discardPublished(appContext, savedUri)
                                     throw ExportCancelledException()
                                 }
                                 tempOutput.delete()
@@ -163,6 +163,11 @@ object WatermarkExporter {
         }
     }
     private class ExportCancelledException : Exception()
+
+    private fun discardPublished(context: Context, uri: Uri) {
+        if (uri.scheme == "content") context.contentResolver.delete(uri, null, null)
+        else uri.path?.let { File(it).delete() }
+    }
 
     private fun publishOutput(context: Context, sourceFile: File, checkCancelled: () -> Unit): Uri {
         if (!sourceFile.isFile || sourceFile.length() <= 0L) {

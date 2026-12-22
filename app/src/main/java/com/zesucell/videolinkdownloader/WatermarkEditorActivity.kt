@@ -16,6 +16,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.MediaController
 import android.widget.SeekBar
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import android.widget.VideoView
@@ -38,11 +39,16 @@ class WatermarkEditorActivity : Activity() {
     }
 
     private fun buildEditor(uri: Uri) {
+        val scroll = ScrollView(this).apply {
+            isFillViewport = false
+            setBackgroundColor(Color.rgb(10, 13, 28))
+        }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(18, 22, 18, 18)
             setBackgroundColor(Color.rgb(10, 13, 28))
         }
+        scroll.addView(root)
         root.addView(TextView(this).apply {
             text = "视频去水印编辑器"
             textSize = 24f
@@ -59,7 +65,7 @@ class WatermarkEditorActivity : Activity() {
         val preview = FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
             layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(220)
             )
         }
         video = VideoView(this)
@@ -205,7 +211,7 @@ class WatermarkEditorActivity : Activity() {
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 46).apply {
                 topMargin = 8
             })
-        setContentView(root)
+        setContentView(scroll)
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()

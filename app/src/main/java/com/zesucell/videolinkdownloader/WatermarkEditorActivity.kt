@@ -194,7 +194,7 @@ class WatermarkEditorActivity : Activity() {
                 topMargin = 8
             })
         root.addView(TextView(this).apply {
-            text = "自动扫描用于寻找疑似文字水印；可手动调整选区。整段导出会将选区遮挡处理与下方画质增强合并执行。MI-GAN 当前用于单帧内容修复，动态水印追踪和整段 AI 内容补全仍在开发。"
+            text = "自动扫描会记录文字水印在不同时间点的位置，并在导出时进行位置插值追踪；非文字 Logo、快速移动或被遮挡的水印建议手动调整。MI-GAN 目前用于单帧内容修复，整段 AI 内容补全仍在开发。"
             textSize = 11f
             setTextColor(Color.rgb(105, 117, 138))
             setPadding(0, 5, 0, 8)

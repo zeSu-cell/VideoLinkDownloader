@@ -29,6 +29,9 @@ class BiliAudioActivity : Activity() {
     private lateinit var videoInfo: TextView
     private var resolvedVideoUrl: String? = null
     private val pickVideo = 1001
+    private val storagePermissionRequest = 1002
+    private var pendingLegacyAction: String? = null
+    private var pendingLocalVideoUri: Uri? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -177,6 +180,13 @@ class BiliAudioActivity : Activity() {
         if (host != "b23.tv" && host != "bilibili.com" && host?.endsWith(".bilibili.com") != true) {
             linkInput.error = "请输入有效的 B 站链接"; return
         }
+        if (Build.VERSION.SDK_INT <= 28 &&
+            checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            pendingLegacyAction = "download"
+            requestPermissions(arrayOf(android.Manifest.permission.WRITE_EXTERNAL_STORAGE), storagePermissionRequest)
+            return
+        }
         status.text = "正在尝试获取公开音频流…"
         Thread {
             try {
@@ -309,21 +319,52 @@ class BiliAudioActivity : Activity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == pickVideo && resultCode == RESULT_OK) {
             val uri = data?.data ?: return
-            Thread {
-                try {
-                    val output = extractAac(uri)
-                    runOnUiThread {
-                        status.text = "提取完成，已保存到音乐目录：${output.lastPathSegment}"
-                        Toast.makeText(this, "音频已保存到 Music/BiliAudioExtractor", Toast.LENGTH_LONG).show()
-                        showShareButton(output)
-                    }
-                } catch (e: Exception) {
-                    runOnUiThread { status.text = "提取失败：${e.message ?: "文件不支持或没有 AAC 音轨"}" }
-                }
-            }.start()
+            try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
+            if (Build.VERSION.SDK_INT <= 28 &&
+                checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) != android.content.pm.PackageManager.PERMISSION_GRANTED
+            ) {
+                pendingLocalVideoUri = uri
+                pendingLegacyAction = "extract"
+                requestPermissions(arrayOf(android.Manifest.permission.WRITE_EXTERNAL_STORAGE), storagePermissionRequest)
+            } else {
+                extractLocalVideo(uri)
+            }
         }
     }
 
+    @Deprecated("Deprecated in Android API")
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != storagePermissionRequest) return
+        val action = pendingLegacyAction
+        pendingLegacyAction = null
+        if (grantResults.isEmpty() || grantResults[0] != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            pendingLocalVideoUri = null
+            status.text = "未获得存储权限，无法保存到公共音乐目录。"
+            return
+        }
+        when (action) {
+            "download" -> downloadPublicAudio()
+            "extract" -> pendingLocalVideoUri?.let { extractLocalVideo(it) }
+        }
+        pendingLocalVideoUri = null
+    }
+
+    private fun extractLocalVideo(uri: Uri) {
+        status.text = "正在提取本地 AAC 音轨…"
+        Thread {
+            try {
+                val output = extractAac(uri)
+                runOnUiThread {
+                    status.text = "提取完成，已保存到音乐目录：${output.lastPathSegment}"
+                    Toast.makeText(this, "音频已保存到 Music/BiliAudioExtractor", Toast.LENGTH_LONG).show()
+                    showShareButton(output)
+                }
+            } catch (e: Exception) {
+                runOnUiThread { status.text = "提取失败：${e.message ?: "文件不支持或没有 AAC 音轨"}" }
+            }
+        }.start()
+    }
     private fun showShareButton(audioUri: Uri) {
         val share = Button(this).apply {
             text = "分享 / 发送提取的音频"

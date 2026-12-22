@@ -106,10 +106,14 @@ object ShareLinkResolver {
             if (looksLikeVideo(candidate)) candidates.add(candidate)
         }
 
-        val media = candidates.firstOrNull { candidate ->
-            try { validateMedia(candidate, title, pageUrl); true } catch (_: Exception) { false }
-        } ?: throw IllegalStateException("已打开作品页，但没有找到可验证的视频流。可能需要登录、作品不可公开访问，或平台暂未提供可用播放地址。")
-        return validateMedia(media, title, pageUrl)
+        var resolvedVideo: ResolvedVideo? = null
+        for (candidate in candidates) {
+            // Keep the validated response instead of probing the same signed URL twice.
+            // Short-lived CDN URLs may expire between validation and the second request.
+            resolvedVideo = try { validateMedia(candidate, title, pageUrl) } catch (_: Exception) { null }
+            if (resolvedVideo != null) break
+        }
+        return resolvedVideo ?: throw IllegalStateException("已打开作品页，但没有找到可验证的视频流。可能需要登录、作品不可公开访问，或平台暂未提供可用播放地址。")
     }
 
     private fun collectMedia(value: Any?, out: MutableSet<String>, key: String = "") {

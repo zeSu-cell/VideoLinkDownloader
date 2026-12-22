@@ -388,6 +388,13 @@ object RealEsrganRuntime {
             }
             .start()
         activeProcess = process
+        // Close the race where cancellation arrives after the pre-start check
+        // but before this newly created process is registered as active.
+        if (upscaleCancelled.get()) {
+            process.destroyForcibly()
+            if (activeProcess === process) activeProcess = null
+            throw InterruptedException("已取消 AI 超分处理。")
+        }
         val reader = java.util.concurrent.Executors.newSingleThreadExecutor()
         try {
             val outputFuture = reader.submit<String> {

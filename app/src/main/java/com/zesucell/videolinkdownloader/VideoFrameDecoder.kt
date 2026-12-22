@@ -1,7 +1,6 @@
 package com.zesucell.videolinkdownloader
 
 import android.content.Context
-import android.graphics.ImageFormat
 import android.media.Image
 import android.media.MediaCodec
 import android.media.MediaExtractor
@@ -46,7 +45,7 @@ class VideoFrameDecoder(
     }
 
     private val extractor = MediaExtractor()
-    private val codec: MediaCodec
+    private var codec: MediaCodec? = null
     private val bufferInfo = MediaCodec.BufferInfo()
     private var inputEos = false
     private var outputEos = false
@@ -59,6 +58,7 @@ class VideoFrameDecoder(
         require(inputTimeoutUs >= 0L && outputTimeoutUs >= 0L) {
             "解码等待时间不能为负数"
         }
+        var createdCodec: MediaCodec? = null
         try {
             extractor.setDataSource(context, uri, null)
             var selectedFormat: MediaFormat? = null
@@ -76,19 +76,20 @@ class VideoFrameDecoder(
                 ?: throw IllegalArgumentException("视频编码格式缺失")
 
             // Request flexible YUV output so getOutputImage() can expose planes.
-            val decoderFormat = MediaFormat(sourceFormat)
-            decoderFormat.setInteger(
-                MediaFormat.KEY_COLOR_FORMAT,
-                MediaCodecInfoCompat.COLOR_FORMAT_YUV420_FLEXIBLE
-            )
             outputWidth = sourceFormat.getInteger(MediaFormat.KEY_WIDTH)
             outputHeight = sourceFormat.getInteger(MediaFormat.KEY_HEIGHT)
             require(outputWidth > 0 && outputHeight > 0) { "视频分辨率无效" }
+            sourceFormat.setInteger(
+                MediaFormat.KEY_COLOR_FORMAT,
+                MediaCodecInfoCompat.COLOR_FORMAT_YUV420_FLEXIBLE
+            )
 
-            codec = MediaCodec.createDecoderByType(mime)
-            codec.configure(decoderFormat, null, null, 0)
-            codec.start()
+            createdCodec = MediaCodec.createDecoderByType(mime)
+            createdCodec.configure(sourceFormat, null, null, 0)
+            createdCodec.start()
+            codec = createdCodec
         } catch (error: Throwable) {
+            runCatching { createdCodec?.release() }
             runCatching { extractor.release() }
             throw error
         }
@@ -103,11 +104,12 @@ class VideoFrameDecoder(
         check(!closed) { "视频解码器已关闭" }
         check(!outstandingFrame) { "请先关闭上一帧，再读取下一帧" }
         if (outputEos) return null
+        val activeCodec = codec ?: throw IllegalStateException("解码器未初始化")
 
         while (true) {
-            if (!inputEos) queueInputSample()
+            if (!inputEos) queueInputSample(activeCodec)
 
-            val outputIndex = codec.dequeueOutputBuffer(bufferInfo, outputTimeoutUs)
+            val outputIndex = activeCodec.dequeueOutputBuffer(bufferInfo, outputTimeoutUs)
             when {
                 outputIndex >= 0 -> {
                     if (bufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) {
@@ -115,12 +117,12 @@ class VideoFrameDecoder(
                     }
                     if (bufferInfo.size > 0) {
                         val image = try {
-                            codec.getOutputImage(outputIndex)
+                            activeCodec.getOutputImage(outputIndex)
                         } catch (error: Throwable) {
-                            codec.releaseOutputBuffer(outputIndex, false)
+                            activeCodec.releaseOutputBuffer(outputIndex, false)
                             throw IllegalStateException("当前解码器无法输出可访问的YUV图像", error)
                         } ?: run {
-                            codec.releaseOutputBuffer(outputIndex, false)
+                            activeCodec.releaseOutputBuffer(outputIndex, false)
                             throw IllegalStateException("解码器没有提供图像帧")
                         }
 
@@ -135,16 +137,16 @@ class VideoFrameDecoder(
                             height = frameHeight
                         ) {
                             synchronized(this) {
-                                runCatching { codec.releaseOutputBuffer(outputIndex, false) }
+                                runCatching { activeCodec.releaseOutputBuffer(outputIndex, false) }
                                 outstandingFrame = false
                             }
                         }
                     }
-                    codec.releaseOutputBuffer(outputIndex, false)
+                    activeCodec.releaseOutputBuffer(outputIndex, false)
                     if (outputEos) return null
                 }
                 outputIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
-                    val format = codec.outputFormat
+                    val format = activeCodec.outputFormat
                     outputWidth = format.getIntegerOrNull(MediaFormat.KEY_WIDTH) ?: outputWidth
                     outputHeight = format.getIntegerOrNull(MediaFormat.KEY_HEIGHT) ?: outputHeight
                 }
@@ -155,11 +157,11 @@ class VideoFrameDecoder(
         }
     }
 
-    private fun queueInputSample() {
-        val inputIndex = codec.dequeueInputBuffer(inputTimeoutUs)
+    private fun queueInputSample(activeCodec: MediaCodec) {
+        val inputIndex = activeCodec.dequeueInputBuffer(inputTimeoutUs)
         if (inputIndex < 0) return
 
-        val inputBuffer = codec.getInputBuffer(inputIndex)
+        val inputBuffer = activeCodec.getInputBuffer(inputIndex)
             ?: throw IllegalStateException("解码器输入缓冲区不可用")
         inputBuffer.clear()
         val sampleSize = extractor.readSampleData(inputBuffer, 0)
@@ -171,10 +173,7 @@ class VideoFrameDecoder(
             return
         }
         val pts = extractor.sampleTime.coerceAtLeast(0L)
-        val flags = if (extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) {
-            MediaCodec.BUFFER_FLAG_KEY_FRAME
-        } else 0
-        codec.queueInputBuffer(inputIndex, 0, sampleSize, pts, flags)
+        activeCodec.queueInputBuffer(inputIndex, 0, sampleSize, pts, 0)
         extractor.advance()
     }
 
@@ -183,8 +182,11 @@ class VideoFrameDecoder(
         if (closed) return
         closed = true
         outstandingFrame = false
-        runCatching { codec.stop() }
-        runCatching { codec.release() }
+        codec?.let { activeCodec ->
+            runCatching { activeCodec.stop() }
+            runCatching { activeCodec.release() }
+        }
+        codec = null
         runCatching { extractor.release() }
     }
 

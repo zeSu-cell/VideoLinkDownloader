@@ -20,6 +20,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
 import android.webkit.URLUtil
+import android.webkit.CookieManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -228,17 +229,21 @@ class MainActivity : Activity() {
                         .setPositiveButton("确认下载") { _, _ ->
                             try {
                                 val fileName = "VideoStudio/" + URLUtil.guessFileName(
-                                    resolved.url, null, "video/mp4"
-                                ).substringAfterLast('/')
+                                    resolved.url, null, resolved.mimeType
+                                ).substringAfterLast('/').replace(Regex("[^A-Za-z0-9._-]"), "_")
                                 val request = DownloadManager.Request(Uri.parse(resolved.url))
                                     .setTitle(displayTitle)
                                     .setDescription("视频工作站 · 已验证视频资源")
+                                    .setMimeType(resolved.mimeType)
                                     .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                                     .setAllowedOverMetered(true)
                                     .setAllowedOverRoaming(false)
                                     .addRequestHeader("User-Agent", "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 Chrome/124.0.0.0 Mobile Safari/537.36")
                                     .addRequestHeader("Referer", resolved.pageUrl)
-                                    .setDestinationInExternalPublicDir(Environment.DIRECTORY_MOVIES, fileName)
+                                CookieManager.getInstance().getCookie(resolved.url)?.let { cookie ->
+                                    if (cookie.isNotBlank()) request.addRequestHeader("Cookie", cookie)
+                                }
+                                request.setDestinationInExternalPublicDir(Environment.DIRECTORY_MOVIES, fileName)
                                 val manager = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
                                 manager.enqueue(request)
                                 hideKeyboard()

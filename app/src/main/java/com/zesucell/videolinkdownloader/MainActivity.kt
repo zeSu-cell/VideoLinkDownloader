@@ -376,7 +376,8 @@ class MainActivity : Activity() {
             val uri = data?.data ?: return
             try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
             startActivity(Intent(this, WatermarkEditorActivity::class.java).apply { this.data = uri; addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) })
-        }        if (requestCode == pickLocalRequest && resultCode == RESULT_OK) {
+        }
+        if (requestCode == pickLocalRequest && resultCode == RESULT_OK) {
             val uri = data?.data ?: return
             try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
             val mime = contentResolver.getType(uri) ?: "*/*"

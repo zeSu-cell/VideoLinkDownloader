@@ -24,6 +24,7 @@ import java.io.File
 
 @OptIn(UnstableApi::class)
 object WatermarkExporter {
+    @Volatile private var activeTransformer: Transformer? = null
     interface Callback {
         fun onCompleted(output: Uri)
         fun onError(message: String)
@@ -41,6 +42,10 @@ object WatermarkExporter {
             return
         }
 
+        if (activeTransformer != null) {
+            callback.onError("已有视频正在导出，请稍后再试。")
+            return
+        }
         val tempDir = File(context.cacheDir, "video-studio-export")
         if (!tempDir.exists() && !tempDir.mkdirs()) {
             callback.onError("无法创建临时导出目录。")
@@ -81,6 +86,7 @@ object WatermarkExporter {
                     exportResult: ExportResult
                 ) {
                     try {
+                        activeTransformer = null
                         val savedUri = publishOutput(context, tempOutput)
                         tempOutput.delete()
                         mainHandler.post { callback.onCompleted(savedUri) }
@@ -97,6 +103,7 @@ object WatermarkExporter {
                     exportResult: ExportResult,
                     exportException: ExportException
                 ) {
+                    activeTransformer = null
                     tempOutput.delete()
                     mainHandler.post {
                         callback.onError(exportException.message ?: "视频处理失败。")
@@ -105,9 +112,11 @@ object WatermarkExporter {
             })
             .build()
 
+        activeTransformer = transformer
         try {
             transformer.start(editedItem, tempOutput.absolutePath)
         } catch (error: Exception) {
+            activeTransformer = null
             tempOutput.delete()
             callback.onError(error.message ?: "无法启动视频导出。")
         }

@@ -36,6 +36,7 @@ class BrowserExtractActivity : Activity() {
     private lateinit var downloadButton: Button
     private var selectedMediaUrl: String? = null
     private var selectedHlsUrl: String? = null
+    private var selectedHlsHeaders: Map<String, String> = emptyMap()
     private var selectedDashUrl: String? = null
     private var selectedMediaMime: String = "video/mp4"
     private var selectedRequestHeaders: Map<String, String> = emptyMap()
@@ -236,9 +237,16 @@ class BrowserExtractActivity : Activity() {
         downloadButton.isEnabled = false
         status.text = "正在解析 HLS 播放列表……"
         val headers = buildMap {
-            put("User-Agent", webView.settings.userAgentString.ifBlank { USER_AGENT })
-            webView.url?.takeIf { it.isNotBlank() }?.let { put("Referer", it) }
-            CookieManager.getInstance().getCookie(manifest)?.takeIf { it.isNotBlank() }?.let { put("Cookie", it) }
+            putAll(selectedHlsHeaders)
+            if (entries.none { it.key.equals("User-Agent", true) }) {
+                put("User-Agent", webView.settings.userAgentString.ifBlank { USER_AGENT })
+            }
+            if (entries.none { it.key.equals("Referer", true) }) {
+                webView.url?.takeIf { it.isNotBlank() }?.let { put("Referer", it) }
+            }
+            if (entries.none { it.key.equals("Cookie", true) }) {
+                CookieManager.getInstance().getCookie(manifest)?.takeIf { it.isNotBlank() }?.let { put("Cookie", it) }
+            }
         }
         Thread {
             try {
@@ -270,11 +278,26 @@ class BrowserExtractActivity : Activity() {
         val candidatePath = candidateUri.path.orEmpty().lowercase()
         if (candidateUri.scheme !in listOf("http", "https")) return
         if (candidatePath.endsWith(".m3u8")) {
-            runOnUiThread {
+            handler.post {
                 if (!isFinishing && !isDestroyed && selectedMediaUrl == null) {
+                    val userAgent = observedHeaders.entries.firstOrNull { it.key.equals("User-Agent", true) }?.value
+                        ?: webView.settings.userAgentString.ifBlank { USER_AGENT }
+                    val referer = observedHeaders.entries.firstOrNull { it.key.equals("Referer", true) }?.value
+                        ?: webView.url.orEmpty()
+                    val cookie = observedHeaders.entries.firstOrNull { it.key.equals("Cookie", true) }?.value
+                        ?: CookieManager.getInstance().getCookie(value)
                     selectedHlsUrl = value
+                    selectedHlsHeaders = buildMap {
+                        put("User-Agent", userAgent)
+                        if (referer.isNotBlank()) put("Referer", referer)
+                        if (!cookie.isNullOrBlank()) put("Cookie", cookie)
+                        observedHeaders.forEach { (key, headerValue) ->
+                            if (key.equals("Accept", true) || key.equals("Accept-Language", true) || key.equals("Origin", true)) put(key, headerValue)
+                        }
+                    }
                     downloadButton.isEnabled = true
-                    status.text = "检测到 HLS（M3U8）播放列表，可尝试下载普通点播流。"
+                    status.text = "检测到 HLS（M3U8）播放列表，已保存网页请求信息，可尝试下载普通点播流。"
+                    Diagnostics.record(this, "动态识别", "已捕获 HLS 播放列表", "已保存 User-Agent、Referer 及可用 Cookie")
                 }
             }
             return

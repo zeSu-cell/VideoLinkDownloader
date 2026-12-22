@@ -54,7 +54,14 @@ object VideoFrameUpscaler {
                 RealEsrganRuntime.upscaleFrame(app, input, output, 4, object : RealEsrganRuntime.ProcessCallback {
                     override fun onComplete(outputFile: File, backend: String) {
                         try {
-                            val saved = publishImage(app, outputFile)
+                            check(!cancelled.get()) { "已取消当前画面 AI 超分。" }
+                            val saved = publishImage(app, outputFile) {
+                                check(!cancelled.get()) { "已取消当前画面 AI 超分。" }
+                            }
+                            if (cancelled.get()) {
+                                discardPublished(app, saved)
+                                throw InterruptedException("已取消当前画面 AI 超分。")
+                            }
                             input.delete(); output.delete()
                             main.post { callback.onCompleted(saved, backend) }
                         } catch (error: Exception) {
@@ -76,7 +83,12 @@ object VideoFrameUpscaler {
         }
     }
 
-    private fun publishImage(context: Context, source: File): Uri {
+    private fun discardPublished(context: Context, uri: Uri) {
+        if (uri.scheme == "content") context.contentResolver.delete(uri, null, null)
+        else uri.path?.let { File(it).delete() }
+    }
+
+    private fun publishImage(context: Context, source: File, checkCancelled: () -> Unit): Uri {
         val name = "VideoStudio_AI_" + System.currentTimeMillis() + ".jpg"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val values = ContentValues().apply {
@@ -89,8 +101,17 @@ object VideoFrameUpscaler {
             val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
                 ?: throw IllegalStateException("无法在相册创建图片。")
             try {
-                resolver.openOutputStream(uri)?.use { out -> source.inputStream().use { it.copyTo(out) } }
-                    ?: throw IllegalStateException("无法写入增强图片。")
+                resolver.openOutputStream(uri)?.use { out ->
+                    source.inputStream().use { input ->
+                        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                        while (true) {
+                            checkCancelled()
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            out.write(buffer, 0, count)
+                        }
+                    }
+                } ?: throw IllegalStateException("无法写入增强图片。")
                 resolver.update(uri, ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }, null, null)
                 return uri
             } catch (error: Exception) { resolver.delete(uri, null, null); throw error }
@@ -99,7 +120,22 @@ object VideoFrameUpscaler {
             ?: throw IllegalStateException("无法访问应用图片目录。")
         if (!directory.exists() && !directory.mkdirs()) throw IllegalStateException("无法创建图片目录。")
         val destination = File(directory, name)
-        source.copyTo(destination, overwrite = false)
+        try {
+            source.inputStream().use { input ->
+                destination.outputStream().use { output ->
+                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                    while (true) {
+                        checkCancelled()
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        output.write(buffer, 0, count)
+                    }
+                }
+            }
+        } catch (error: Exception) {
+            destination.delete()
+            throw error
+        }
         return Uri.fromFile(destination)
     }
 }

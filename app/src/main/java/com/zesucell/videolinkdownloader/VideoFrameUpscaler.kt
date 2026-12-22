@@ -16,6 +16,13 @@ import kotlin.concurrent.thread
 
 /** Extracts the frame at the editor playhead and upscales that still image locally. */
 object VideoFrameUpscaler {
+    private val cancelled = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    fun cancel() {
+        cancelled.set(true)
+        RealEsrganRuntime.cancelUpscale()
+    }
+
     interface Callback {
         fun onStarted()
         fun onCompleted(uri: Uri, backend: String)
@@ -23,6 +30,8 @@ object VideoFrameUpscaler {
     }
 
     fun upscaleCurrentFrame(context: Context, source: Uri, timeMs: Long, callback: Callback) {
+        cancelled.set(false)
+        RealEsrganRuntime.beginUpscale()
         val app = context.applicationContext
         val main = Handler(Looper.getMainLooper())
         thread(name = "video-frame-extract") {
@@ -40,6 +49,7 @@ object VideoFrameUpscaler {
                         if (!frame.compress(Bitmap.CompressFormat.JPEG, 96, stream)) throw IllegalStateException("无法保存待处理画面。")
                     }
                 } finally { frame.recycle() }
+                if (cancelled.get()) throw InterruptedException("已取消当前画面 AI 超分。")
                 main.post { callback.onStarted() }
                 RealEsrganRuntime.upscaleFrame(app, input, output, 4, object : RealEsrganRuntime.ProcessCallback {
                     override fun onComplete(outputFile: File, backend: String) {
@@ -59,7 +69,9 @@ object VideoFrameUpscaler {
                 })
             } catch (error: Exception) {
                 input.delete(); output.delete()
-                main.post { callback.onError(error.message ?: "提取视频画面失败。") }
+                main.post {
+                    callback.onError(if (cancelled.get()) "已取消当前画面 AI 超分。" else error.message ?: "提取视频画面失败。")
+                }
             } finally { try { retriever.release() } catch (_: Exception) { } }
         }
     }

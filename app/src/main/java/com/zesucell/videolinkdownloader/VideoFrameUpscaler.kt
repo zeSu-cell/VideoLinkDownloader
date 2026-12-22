@@ -31,7 +31,7 @@ object VideoFrameUpscaler {
             val output = File(workDir, "frame_upscaled.jpg")
             val retriever = MediaMetadataRetriever()
             try {
-                if (!RealEsrganRuntime.isInstalled(app)) throw IllegalStateException("请先在首页安装本地 AI 超分引擎。")
+                if (!RealEsrganRuntime.isInstalled(app)) throw IllegalStateException("请先在 AI 修复中心安装本地 AI 超分引擎。")
                 retriever.setDataSource(app, source)
                 val frame = retriever.getFrameAtTime(timeMs.coerceAtLeast(0L) * 1000L, MediaMetadataRetriever.OPTION_CLOSEST)
                     ?: throw IllegalStateException("无法读取当前时间点的视频画面。")

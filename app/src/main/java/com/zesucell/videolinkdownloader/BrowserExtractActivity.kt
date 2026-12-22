@@ -348,7 +348,7 @@ class BrowserExtractActivity : Activity() {
                 if (!key.equals("User-Agent", true) && !key.equals("Referer", true) && !key.equals("Cookie", true)) request.addRequestHeader(key, value)
             }
             selectedRequestHeaders.entries.firstOrNull { it.key.equals("Referer", true) }?.value?.let { request.addRequestHeader("Referer", it) }
-                ?: if (page.isNotBlank()) request.addRequestHeader("Referer", page)
+                ?: run { if (page.isNotBlank()) request.addRequestHeader("Referer", page) }
             selectedRequestHeaders.entries.firstOrNull { it.key.equals("Cookie", true) }?.value?.let { request.addRequestHeader("Cookie", it) }
                 ?: CookieManager.getInstance().getCookie(media)?.let {
                 if (it.isNotBlank()) request.addRequestHeader("Cookie", it)

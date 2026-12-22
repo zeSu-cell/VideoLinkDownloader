@@ -43,7 +43,6 @@ class BrowserExtractActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         CookieManager.getInstance().setAcceptCookie(true)
-        CookieManager.getInstance().setAcceptThirdPartyCookies(WebView(this), true)
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -128,9 +127,14 @@ class BrowserExtractActivity : Activity() {
             try {
                 val array = JSONArray(json)
                 val found = (0 until array.length()).mapNotNull { array.optString(it) }
-                    .firstOrNull { candidate ->
-                        candidate.startsWith("https://") || candidate.startsWith("http://")
-                    } ?: return
+                    .filter { it.startsWith("https://") || it.startsWith("http://") }
+                    .filterNot { it.contains(".m3u8", true) || it.startsWith("blob:") }
+                    .sortedByDescending {
+                        if (it.contains(".mp4", true) || it.contains("mime_type=video", true) ||
+                            it.contains("tos-cn-ve", true) || it.contains("playwm", true)) 1 else 0
+                    }
+                    .firstOrNull { it.contains(".mp4", true) || it.contains("mime_type=video", true) ||
+                        it.contains("tos-cn-ve", true) || it.contains("playwm", true) } ?: return
                 runOnUiThread {
                     selectedMediaUrl = found
                     downloadButton.isEnabled = true

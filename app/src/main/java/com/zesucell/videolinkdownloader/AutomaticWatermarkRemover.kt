@@ -7,10 +7,10 @@ import android.net.Uri
 /**
  * Automatic local-first watermark pass.
  *
- * ML Kit OCR supplies repeated text candidates; we keep persistent candidates and
- * avoid the usual lower-center subtitle band. The current Android renderer applies
- * a local blur mask. This is deliberately described as automatic text-overlay
- * cleanup, not semantic AI inpainting.
+ * ML Kit OCR records per-sample positions. The GL renderer interpolates each
+ * candidate's position over the export timeline, allowing basic tracking of text
+ * overlays that move between OCR samples. Non-text logos and complex motion still
+ * require manual regions; this remains local blur cleanup, not semantic AI inpainting.
  */
 object AutomaticWatermarkRemover {
     fun cancel() = WatermarkExporter.cancel()

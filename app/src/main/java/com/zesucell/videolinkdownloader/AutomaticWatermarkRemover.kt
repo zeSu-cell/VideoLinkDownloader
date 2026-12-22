@@ -1,0 +1,84 @@
+package com.zesucell.videolinkdownloader
+
+import android.content.Context
+import android.graphics.RectF
+import android.net.Uri
+
+/**
+ * Automatic local-first watermark pass.
+ *
+ * ML Kit OCR supplies repeated text candidates; we keep persistent candidates and
+ * avoid the usual lower-center subtitle band. The current Android renderer applies
+ * a local blur mask. This is deliberately described as automatic text-overlay
+ * cleanup, not semantic AI inpainting.
+ */
+object AutomaticWatermarkRemover {
+    interface Callback {
+        fun onProgress(message: String)
+        fun onCompleted(output: Uri, detectedCount: Int)
+        fun onError(message: String)
+    }
+
+    fun remove(context: Context, source: Uri, callback: Callback): LocalTextScanner.ScanHandle {
+        callback.onProgress("正在本地分析视频中的固定文字和标识…")
+        return LocalTextScanner.scan(context, source, object : LocalTextScanner.Callback {
+            override fun onProgress(current: Int, total: Int) {
+                callback.onProgress("自动识别水印：分析第 $current/$total 组画面…")
+            }
+
+            override fun onCompleted(candidates: List<LocalTextScanner.Candidate>) {
+                // Prefer repeated overlays. Exclude the lower-center subtitle band
+                // to reduce accidental removal of ordinary dialogue captions.
+                val targets = candidates
+                    .filter { candidate ->
+                        val b = candidate.bounds
+                        val centerY = (b.top + b.bottom) / 2f
+                        val centerX = (b.left + b.right) / 2f
+                        val isLowerCenterSubtitle = centerY > 0.76f &&
+                            centerX in 0.12f..0.88f && b.width() < 0.78f
+                        candidate.hits >= 2 && !isLowerCenterSubtitle
+                    }
+                    .take(8)
+                    .map { candidate ->
+                        RectF(candidate.bounds).apply {
+                            val padX = (width() * 0.12f).coerceAtLeast(0.004f)
+                            val padY = (height() * 0.18f).coerceAtLeast(0.004f)
+                            left = (left - padX).coerceAtLeast(0f)
+                            top = (top - padY).coerceAtLeast(0f)
+                            right = (right + padX).coerceAtMost(1f)
+                            bottom = (bottom + padY).coerceAtMost(1f)
+                        }
+                    }
+
+                if (targets.isEmpty()) {
+                    callback.onError("没有识别到足够稳定的文字水印。可尝试换一段水印更清晰的视频。")
+                    return
+                }
+
+                callback.onProgress("识别到 ${targets.size} 个疑似固定水印，正在自动处理…")
+                WatermarkExporter.export(
+                    context = context,
+                    source = source,
+                    regions = targets,
+                    mode = 1,
+                    blockSizePx = 22f,
+                    enhanceLevel = 0,
+                    outputHeight = 0,
+                    callback = object : WatermarkExporter.Callback {
+                        override fun onCompleted(output: Uri) {
+                            callback.onCompleted(output, targets.size)
+                        }
+
+                        override fun onError(message: String) {
+                            callback.onError(message)
+                        }
+                    }
+                )
+            }
+
+            override fun onError(message: String) {
+                callback.onError("自动识别失败：$message")
+            }
+        })
+    }
+}

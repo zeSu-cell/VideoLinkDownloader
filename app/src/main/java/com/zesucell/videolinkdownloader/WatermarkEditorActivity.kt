@@ -139,6 +139,47 @@ class WatermarkEditorActivity : Activity() {
         }, weightParams())
         root.addView(scanRow)
 
+        root.addView(toolButton("一键自动去水印（本地识别）") {
+            scanHandle?.cancel()
+            video.pause()
+            val progress = android.app.ProgressDialog(this).apply {
+                setTitle("自动去水印")
+                setMessage("正在本地识别固定文字水印…")
+                setCancelable(false)
+                show()
+            }
+            scanHandle = AutomaticWatermarkRemover.remove(this, uri,
+                object : AutomaticWatermarkRemover.Callback {
+                    override fun onProgress(message: String) {
+                        runOnUiThread {
+                            if (!isFinishing) progress.setMessage(message)
+                            info.text = message
+                        }
+                    }
+                    override fun onCompleted(output: Uri, detectedCount: Int) {
+                        progress.dismiss()
+                        info.text = "自动处理完成：识别并处理了 $detectedCount 个疑似固定文字水印，结果已保存到 Movies/VideoStudio。"
+                        Toast.makeText(this@WatermarkEditorActivity,
+                            "自动去水印完成。请检查结果，确认没有误删字幕或画面内容。",
+                            Toast.LENGTH_LONG).show()
+                    }
+                    override fun onError(message: String) {
+                        progress.dismiss()
+                        info.text = message
+                        Toast.makeText(this@WatermarkEditorActivity, message, Toast.LENGTH_LONG).show()
+                    }
+                })
+        }.apply { background = GlassUi.button(this@WatermarkEditorActivity) },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 48).apply {
+                topMargin = 8
+            })
+        root.addView(TextView(this).apply {
+            text = "自动模式会扫描多帧，优先处理重复出现的固定文字标识，并尽量避开底部居中字幕。当前自动修复采用局部柔化，不保证识别所有图形/动态水印；导出后请检查结果。"
+            textSize = 11f
+            setTextColor(Color.LTGRAY)
+            setPadding(0, 5, 0, 8)
+        })
+
         val editRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         editRow.addView(toolButton("清空全部") {
             overlay.clearAll()

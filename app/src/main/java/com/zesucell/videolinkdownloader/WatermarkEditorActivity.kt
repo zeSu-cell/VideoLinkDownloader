@@ -88,6 +88,13 @@ class WatermarkEditorActivity : Activity() {
             setPadding(0, 10, 0, 8)
         }
         root.addView(info)
+        val inputDetails = TextView(this).apply {
+            text = "正在检查视频轨道、分辨率和音轨…"
+            textSize = 11f
+            setTextColor(Color.rgb(105, 117, 138))
+            setPadding(0, 0, 0, 10)
+        }
+        root.addView(inputDetails)
 
         val controller = MediaController(this)
         controller.setAnchorView(preview)
@@ -109,6 +116,16 @@ class WatermarkEditorActivity : Activity() {
             }
             video.start()
             info.text = "视频已载入。拖动矩形移动，拖动右下角圆点调整大小。"
+            Thread({
+                val result = runCatching { VideoInputInspector.inspect(this, uri) }
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) {
+                        inputDetails.text = result.getOrElse {
+                            "输入检查失败：${it.message ?: "无法读取视频信息"}"
+                        }.let { if (it is VideoInputInspector.Summary) it.displayText() else it.toString() }
+                    }
+                }
+            }, "video-input-inspect").start()
         }
         video.setOnErrorListener { _, what, extra ->
             info.text = "视频预览失败（$what/$extra），仍可尝试使用本地文件导出。"

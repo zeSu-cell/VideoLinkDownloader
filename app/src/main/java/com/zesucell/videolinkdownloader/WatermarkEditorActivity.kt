@@ -154,59 +154,48 @@ class WatermarkEditorActivity : Activity() {
         }, weightParams())
         root.addView(scanRow)
 
-        root.addView(toolButton("一键自动去水印（本地识别）") {
+        root.addView(toolButton("自动识别并选择水印") {
             scanHandle?.cancel()
             video.pause()
-            val progress = android.app.ProgressDialog(this).apply {
-                setTitle("自动去水印")
-                setMessage("正在本地识别固定文字水印…")
+            val scanProgress = android.app.ProgressDialog(this).apply {
+                setTitle("正在扫描视频")
+                setMessage("正在逐段识别可能的文字水印…")
                 setProgressStyle(android.app.ProgressDialog.STYLE_HORIZONTAL)
-                max = 100
+                max = 24
                 progress = 0
                 setCancelable(true)
                 setOnCancelListener {
                     scanHandle?.cancel()
-                    AutomaticWatermarkRemover.cancel()
-                    info.text = "已请求取消自动去水印。"
+                    info.text = "已取消水印扫描。"
                 }
                 show()
             }
-            scanHandle = AutomaticWatermarkRemover.remove(
-                this, uri, enhanceLevel, outputHeight, blockSizePx,
-                object : AutomaticWatermarkRemover.Callback {
-                    override fun onProgress(message: String) {
-                        runOnUiThread {
-                            if (!isFinishing) {
-                                progress.setMessage(message)
-                                val percent = message.substringAfterLast("：").substringBefore("%").toIntOrNull()
-                                if (percent != null && percent >= 0) {
-                                    progress.isIndeterminate = false
-                                    progress.progress = percent.coerceIn(0, 100)
-                                } else {
-                                    progress.isIndeterminate = true
-                                    progress.setCancelable(false)
-                                    progress.setMessage("视频编码完成，正在保存到相册…")
-                                }
-                            }
-                            info.text = message
-                        }
+            scanHandle = LocalTextScanner.scan(this, uri, object : LocalTextScanner.Callback {
+                override fun onProgress(current: Int, total: Int) {
+                    scanProgress.max = total
+                    scanProgress.progress = current
+                    scanProgress.setMessage("正在分析画面：$current / $total")
+                    info.text = "正在扫描视频文字：$current / $total"
+                }
+
+                override fun onCompleted(candidates: List<LocalTextScanner.Candidate>) {
+                    scanProgress.dismiss()
+                    if (candidates.isEmpty()) {
+                        info.text = "没有找到稳定的文字候选。可以手动框选 Logo 或固定水印。"
+                        return
                     }
-                    override fun onCompleted(output: Uri, detectedCount: Int) {
-                        progress.dismiss()
-                        info.text = "自动处理完成：识别并处理了 $detectedCount 个疑似固定文字水印，结果已保存到 Movies/VideoStudio。"
-                        showOutputActions(output, "video/mp4", "自动处理完成",
-                            "已处理 $detectedCount 个疑似固定文字水印，并按当前增强强度和输出尺寸设置导出。请检查字幕和画面内容。")
-                    }
-                    override fun onError(message: String) {
-                        progress.dismiss()
-                        info.text = message
-                        Toast.makeText(this@WatermarkEditorActivity, message, Toast.LENGTH_LONG).show()
-                    }
-                })
-        }.apply { background = GlassUi.button(this@WatermarkEditorActivity) },
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 48).apply {
-                topMargin = 8
+                    reviewDetectedWatermarks(uri, candidates)
+                }
+
+                override fun onError(message: String) {
+                    scanProgress.dismiss()
+                    info.text = "扫描失败：$message"
+                    Toast.makeText(this@WatermarkEditorActivity, message, Toast.LENGTH_LONG).show()
+                }
             })
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(50)).apply {
+            topMargin = dp(8)
+        })
         root.addView(TextView(this).apply {
             text = "自动扫描会寻找疑似文字水印。请检查识别区域，避免把字幕或画面主体误选进去；Logo 水印可手动框选。"
             textSize = 11f
@@ -494,6 +483,106 @@ class WatermarkEditorActivity : Activity() {
                 topMargin = 8
             })
         setContentView(scroll)
+    }
+
+    private fun reviewDetectedWatermarks(
+        source: Uri,
+        candidates: List<LocalTextScanner.Candidate>
+    ) {
+        // OCR may find subtitles and scene text. Require explicit confirmation.
+        val choices = candidates.take(12)
+        val checked = BooleanArray(choices.size) { index ->
+            val b = choices[index].bounds
+            val centerX = (b.left + b.right) / 2f
+            val centerY = (b.top + b.bottom) / 2f
+            !(centerY > 0.76f && centerX in 0.12f..0.88f && b.width() < 0.78f)
+        }
+        val labels = choices.mapIndexed { index, candidate ->
+            val text = candidate.sampleText.ifBlank { "文字区域 " + (index + 1) }
+                .replace("\n", " ").take(22)
+            text + " · 出现 " + candidate.hits + " 次 · " +
+                (candidate.bounds.left * 100).toInt() + "%, " +
+                (candidate.bounds.top * 100).toInt() + "%"
+        }.toTypedArray()
+
+        android.app.AlertDialog.Builder(this)
+            .setTitle("检查识别结果")
+            .setMessage("勾选确实属于水印的项目。字幕、标题和画面中的文字请取消勾选。")
+            .setMultiChoiceItems(labels, checked) { _, which, isChecked ->
+                checked[which] = isChecked
+            }
+            .setPositiveButton("处理所选区域") { _, _ ->
+                val selected = choices.filterIndexed { index, _ -> checked[index] }
+                if (selected.isEmpty()) {
+                    info.text = "没有选择水印区域。"
+                    return@setPositiveButton
+                }
+                fun padded(bounds: RectF): RectF = RectF(bounds).apply {
+                    val padX = (width() * 0.14f).coerceAtLeast(0.004f)
+                    val padY = (height() * 0.20f).coerceAtLeast(0.004f)
+                    left = (left - padX).coerceAtLeast(0f)
+                    top = (top - padY).coerceAtLeast(0f)
+                    right = (right + padX).coerceAtMost(1f)
+                    bottom = (bottom + padY).coerceAtMost(1f)
+                }
+                val tracks = selected.map { candidate ->
+                    candidate.copy(
+                        bounds = padded(candidate.bounds),
+                        observations = candidate.observations.map { observation ->
+                            LocalTextScanner.Observation(observation.timeMs, padded(observation.bounds))
+                        }
+                    )
+                }
+                val regions = tracks.map { RectF(it.bounds) }
+                overlay.clearAll()
+                overlay.addRegions(regions)
+                val progress = android.app.ProgressDialog(this).apply {
+                    setTitle("正在处理整段视频")
+                    setMessage("正在按识别到的水印轨迹进行局部修复…")
+                    setProgressStyle(android.app.ProgressDialog.STYLE_HORIZONTAL)
+                    max = 100
+                    progress = 0
+                    setCancelable(true)
+                    setOnCancelListener {
+                        WatermarkExporter.cancel()
+                        info.text = "已请求取消视频处理。"
+                    }
+                    show()
+                }
+                WatermarkExporter.export(
+                    this, source, regions, 1, blockSizePx, enhanceLevel, outputHeight,
+                    object : WatermarkExporter.Callback {
+                        override fun onProgress(percent: Int) {
+                            if (isFinishing || !progress.isShowing) return
+                            if (percent < 0) {
+                                progress.isIndeterminate = true
+                                progress.setMessage("视频编码完成，正在保存…")
+                            } else {
+                                progress.isIndeterminate = false
+                                progress.progress = percent
+                                progress.setMessage("正在修复整段视频：$percent%")
+                            }
+                            info.text = "正在修复整段视频：" + percent + "%"
+                        }
+
+                        override fun onCompleted(output: Uri) {
+                            progress.dismiss()
+                            info.text = "处理完成：已按 " + tracks.size + " 条文字水印轨迹修复整段视频。请检查输出效果。"
+                            showOutputActions(output, "video/mp4", "视频去水印完成",
+                                "已处理 " + tracks.size + " 个选定区域，原视频保持不变。")
+                        }
+
+                        override fun onError(message: String) {
+                            progress.dismiss()
+                            info.text = "视频处理失败：$message"
+                            Toast.makeText(this@WatermarkEditorActivity, message, Toast.LENGTH_LONG).show()
+                        }
+                    },
+                    dynamicTracks = tracks
+                )
+            }
+            .setNegativeButton("取消", null)
+            .show()
     }
 
     private fun installAiEngine() {

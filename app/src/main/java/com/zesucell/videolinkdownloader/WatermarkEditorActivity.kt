@@ -25,7 +25,7 @@ class WatermarkEditorActivity : Activity() {
     private lateinit var overlay: RegionOverlay
     private lateinit var video: VideoView
     private lateinit var info: TextView
-    private var opacity = 85
+    private var opacity = 100
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -128,7 +128,7 @@ class WatermarkEditorActivity : Activity() {
             video.pause()
             info.text = "正在本地逐帧处理并导出…请保持应用打开。"
             WatermarkExporter.export(
-                this, uri, regions, 100 + opacity * 155 / 100,
+                this, uri, regions, opacity * 255 / 100,
                 object : WatermarkExporter.Callback {
                     override fun onCompleted(output: Uri) {
                         info.text = "导出完成：视频已保存到 Movies/VideoStudio。"

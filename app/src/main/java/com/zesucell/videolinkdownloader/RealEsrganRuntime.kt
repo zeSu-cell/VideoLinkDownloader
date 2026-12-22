@@ -177,13 +177,20 @@ object RealEsrganRuntime {
                     "-t", "128",
                     "-m", runtime.modelDirectory.absolutePath
                 )
-                val gpu = runCatching { runProcess(common + listOf("-g", "0")) }
-                val backend = if (gpu.isSuccess) "Vulkan GPU" else {
-                    runProcess(common + listOf("-g", "-1"))
-                    "CPU fallback"
+                val gpu = runCatching {
+                    output.delete()
+                    runProcess(common + listOf("-g", "0"))
+                    if (!output.isFile || output.length() == 0L) {
+                        throw IllegalStateException("Vulkan 未生成有效结果")
+                    }
                 }
-                if (!output.isFile || output.length() == 0L) {
-                    throw IllegalStateException("AI 超分没有生成有效结果")
+                val backend = if (gpu.isSuccess) "Vulkan GPU" else {
+                    output.delete()
+                    runProcess(common + listOf("-g", "-1"))
+                    if (!output.isFile || output.length() == 0L) {
+                        throw IllegalStateException("CPU 模式没有生成有效结果")
+                    }
+                    "CPU fallback"
                 }
                 callback.onComplete(output, backend)
             } catch (error: Exception) {
@@ -209,14 +216,39 @@ object RealEsrganRuntime {
     }
 
     private fun runProcess(arguments: List<String>) {
+        val executableDirectory = File(arguments.first()).parentFile
+            ?: throw IllegalStateException("AI 引擎运行目录无效")
         val process = ProcessBuilder(arguments)
-            .directory(File(arguments.first()).parentFile)
+            .directory(executableDirectory)
             .redirectErrorStream(true)
+            .apply {
+                val previous = environment()["LD_LIBRARY_PATH"].orEmpty()
+                environment()["LD_LIBRARY_PATH"] = if (previous.isBlank()) {
+                    executableDirectory.absolutePath
+                } else {
+                    executableDirectory.absolutePath + File.pathSeparator + previous
+                }
+            }
             .start()
-        val output = process.inputStream.bufferedReader().use { it.readText() }
-        val exit = process.waitFor()
-        if (exit != 0) throw IllegalStateException(
-            output.takeLast(1200).ifBlank { "Real-ESRGAN 运行失败（退出码 $exit）" }
-        )
+        val reader = java.util.concurrent.Executors.newSingleThreadExecutor()
+        try {
+            val outputFuture = reader.submit<String> {
+                process.inputStream.bufferedReader().use { it.readText() }
+            }
+            if (!process.waitFor(20, java.util.concurrent.TimeUnit.MINUTES)) {
+                process.destroyForcibly()
+                throw IllegalStateException("AI 超分运行超时，已停止本次处理")
+            }
+            val output = runCatching {
+                outputFuture.get(10, java.util.concurrent.TimeUnit.SECONDS)
+            }.getOrDefault("")
+            val exitCode = process.exitValue()
+            if (exitCode != 0) throw IllegalStateException(
+                output.takeLast(1200).ifBlank { "Real-ESRGAN 运行失败（退出码 $exitCode）" }
+            )
+        } finally {
+            reader.shutdownNow()
+            if (process.isAlive) process.destroyForcibly()
+        }
     }
 }

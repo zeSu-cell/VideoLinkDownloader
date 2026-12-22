@@ -40,12 +40,13 @@ class BiliAudioActivity : Activity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(28, 36, 28, 28)
+            background = GlassUi.page(this@BiliAudioActivity)
         }
         scroll.addView(root)
         root.addView(TextView(this).apply {
             text = "B站音频提取器"
             textSize = 26f
-            setTextColor(0xFF172033.toInt())
+            setTextColor(android.graphics.Color.WHITE)
         })
         root.addView(TextView(this).apply {
             text = "粘贴 B 站视频链接"
@@ -57,9 +58,13 @@ class BiliAudioActivity : Activity() {
             textSize = 14f
             minLines = 2
             setPadding(18, 14, 18, 14)
+            setTextColor(android.graphics.Color.WHITE)
+            setHintTextColor(0xFFADB9D4.toInt())
+            background = GlassUi.field(this@BiliAudioActivity)
         }
         root.addView(linkInput, matchWidth())
         root.addView(Button(this).apply {
+            GlassUi.styleButton(this, this@BiliAudioActivity)
             text = "粘贴剪贴板链接"
             setOnClickListener {
                 val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
@@ -70,6 +75,7 @@ class BiliAudioActivity : Activity() {
             }
         }, matchWidth())
         root.addView(Button(this).apply {
+            GlassUi.styleButton(this, this@BiliAudioActivity)
             text = "识别视频信息"
             setOnClickListener { identifyVideo() }
         }, matchWidth())
@@ -80,6 +86,7 @@ class BiliAudioActivity : Activity() {
         }
         root.addView(videoInfo)
         root.addView(Button(this).apply {
+            GlassUi.styleButton(this, this@BiliAudioActivity)
             text = "在哔哩哔哩打开视频"
             setOnClickListener {
                 val target = resolvedVideoUrl ?: linkInput.text.toString().trim()
@@ -95,10 +102,12 @@ class BiliAudioActivity : Activity() {
             setPadding(0, 24, 0, 10)
         })
         root.addView(Button(this).apply {
+            GlassUi.styleButton(this, this@BiliAudioActivity)
             text = "获取完整音频并保存为 M4A"
             setOnClickListener { downloadPublicAudio() }
         }, matchWidth())
         root.addView(Button(this).apply {
+            GlassUi.styleButton(this, this@BiliAudioActivity)
             text = "从本地视频提取 AAC 音轨"
             setOnClickListener {
                 val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
@@ -374,6 +383,7 @@ class BiliAudioActivity : Activity() {
     }
     private fun showShareButton(audioUri: Uri) {
         val share = Button(this).apply {
+            GlassUi.styleButton(this, this@BiliAudioActivity)
             text = "分享 / 发送提取的音频"
             setOnClickListener {
                 val intent = Intent(Intent.ACTION_SEND).apply {

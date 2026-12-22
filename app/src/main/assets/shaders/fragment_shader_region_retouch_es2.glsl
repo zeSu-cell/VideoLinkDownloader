@@ -4,7 +4,7 @@
 precision mediump float;
 uniform sampler2D uTexSampler;
 uniform vec2 uFrameSize;
-uniform vec4 uRegions[8]; // left, top, right, bottom; top-left origin
+uniform vec4 uRegions[12]; // left, top, right, bottom; top-left origin
 uniform int uRegionCount;
 uniform int uMode; // 0 = pixelate, 1 = blur
 uniform float uBlockSizePx;
@@ -28,7 +28,7 @@ vec4 blurAt(vec2 uv) {
 void main() {
   vec2 uv = vTexSamplingCoord;
   vec4 color = texture2D(uTexSampler, uv);
-  for (int i = 0; i < 8; i++) {
+  for (int i = 0; i < 12; i++) {
     if (i >= uRegionCount) break;
     vec4 r = uRegions[i];
     vec2 minUv = vec2(r.x, 1.0 - r.w);

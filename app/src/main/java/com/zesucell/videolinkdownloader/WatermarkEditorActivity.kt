@@ -41,12 +41,12 @@ class WatermarkEditorActivity : Activity() {
     private fun buildEditor(uri: Uri) {
         val scroll = ScrollView(this).apply {
             isFillViewport = false
-            setBackgroundColor(Color.rgb(10, 13, 28))
+            background = GlassUi.page(this@WatermarkEditorActivity)
         }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(18, 22, 18, 18)
-            setBackgroundColor(Color.rgb(10, 13, 28))
+            background = GlassUi.page(this@WatermarkEditorActivity)
         }
         scroll.addView(root)
         root.addView(TextView(this).apply {
@@ -63,7 +63,7 @@ class WatermarkEditorActivity : Activity() {
         })
 
         val preview = FrameLayout(this).apply {
-            setBackgroundColor(Color.BLACK)
+            background = GlassUi.surface(this@WatermarkEditorActivity, 18, true)
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(220)
             )
@@ -203,7 +203,7 @@ class WatermarkEditorActivity : Activity() {
                     }
                 }
             )
-        }.apply { setBackgroundColor(Color.rgb(94, 76, 190)) },
+        }.apply { background = GlassUi.button(this@WatermarkEditorActivity) },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 50).apply {
                 topMargin = 8
             })
@@ -226,6 +226,8 @@ class WatermarkEditorActivity : Activity() {
         isAllCaps = false
         textSize = 13f
         setTextColor(Color.WHITE)
+        background = GlassUi.button(this@WatermarkEditorActivity)
+        elevation = dp(3).toFloat()
         setOnClickListener { action() }
     }
 

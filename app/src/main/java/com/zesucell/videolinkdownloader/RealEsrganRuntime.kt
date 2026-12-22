@@ -41,6 +41,10 @@ object RealEsrganRuntime {
 
     fun isInstalled(context: Context): Boolean = findRuntime(context) != null
 
+    fun beginUpscale() {
+        upscaleCancelled.set(false)
+    }
+
     fun cancelUpscale() {
         upscaleCancelled.set(true)
         activeProcess?.destroy()
@@ -179,7 +183,6 @@ object RealEsrganRuntime {
         callback: ProcessCallback
     ) {
         thread(name = "realesrgan-frame") {
-            upscaleCancelled.set(false)
             try {
                 require(input.isFile) { "找不到待处理图片帧" }
                 val runtime = findRuntime(context) ?: throw IllegalStateException("请先下载并安装 AI 模型")

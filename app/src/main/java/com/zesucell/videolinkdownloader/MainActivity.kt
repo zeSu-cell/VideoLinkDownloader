@@ -48,7 +48,7 @@ class MainActivity : Activity() {
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
     private fun rounded(color: Int, radius: Int = 20): GradientDrawable =
-        GradientDrawable().apply { setColor(color); cornerRadius = dp(radius).toFloat() }
+        GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.argb(184,56,67,96),Color.argb(158,26,34,58))).apply { cornerRadius=dp(radius).toFloat(); setStroke(dp(1),Color.argb(105,220,230,255)) }
 
     private fun text(value: String, size: Float, color: Int = white, bold: Boolean = false): TextView =
         TextView(this).apply {
@@ -63,7 +63,7 @@ class MainActivity : Activity() {
         LinearLayout.LayoutParams(width, height)
 
     private fun showHome() {
-        val scroll = ScrollView(this).apply { setBackgroundColor(bg); isFillViewport = true }
+        val scroll = ScrollView(this).apply { background = GlassUi.page(this); isFillViewport = true }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(22), dp(28), dp(22), dp(28))
@@ -150,10 +150,8 @@ class MainActivity : Activity() {
         isAllCaps = false
         textSize = 15f
         setTextColor(Color.WHITE)
-        background = GradientDrawable(
-            GradientDrawable.Orientation.LEFT_RIGHT,
-            intArrayOf(Color.rgb(91, 89, 235), Color.rgb(153, 89, 235))
-        ).apply { cornerRadius = dp(14).toFloat() }
+        background = GlassUi.button(this)
+        elevation = dp(4).toFloat()
     }
 
     private fun startDirectDownload() {
@@ -274,7 +272,7 @@ class MainActivity : Activity() {
     private fun pageRoot(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(22), dp(30), dp(22), dp(22))
-        setBackgroundColor(bg)
+        background = GlassUi.page(this)
     }
 
     /**
@@ -284,7 +282,7 @@ class MainActivity : Activity() {
     private fun setPage(content: View, active: String) {
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(bg)
+            background = GlassUi.page(this)
         }
         val scroll = if (content is ScrollView) content else ScrollView(this).apply {
             isFillViewport = true

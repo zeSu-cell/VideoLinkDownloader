@@ -15,6 +15,7 @@ import ai.onnxruntime.OnnxJavaType
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
+import ai.onnxruntime.TensorInfo
 import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
@@ -66,10 +67,25 @@ object MiGanInpaintRuntime {
             )
             options.addXnnpack(HashMap<String, String>())
             val loaded = env.createSession(model.absolutePath, options)
-            val inputs = loaded.inputNames
-            if (!inputs.contains("image") || !inputs.contains("mask")) {
+            val inputs = loaded.inputInfo
+            val imageInfo = inputs["image"]?.info as? TensorInfo
+            val maskInfo = inputs["mask"]?.info as? TensorInfo
+            val outputInfo = loaded.outputInfo.values.firstOrNull()?.info as? TensorInfo
+            val imageShape = imageInfo?.shape
+            val maskShape = maskInfo?.shape
+            val outputShape = outputInfo?.shape
+            val contractValid =
+                imageInfo?.type == OnnxJavaType.UINT8 &&
+                maskInfo?.type == OnnxJavaType.UINT8 &&
+                outputInfo?.type == OnnxJavaType.UINT8 &&
+                imageShape?.size == 4 && imageShape[0] == 1L && imageShape[1] == 3L &&
+                maskShape?.size == 4 && maskShape[0] == 1L && maskShape[1] == 1L &&
+                outputShape?.size == 4 && outputShape[0] == 1L && outputShape[1] == 3L
+            if (!contractValid) {
                 loaded.close()
-                throw IllegalStateException("MI-GAN 模型输入接口不匹配，已停止加载以避免错误处理。")
+                throw IllegalStateException(
+                    "MI-GAN 模型输入/输出格式不兼容。需要 RGB UINT8 [1,3,H,W]、MASK UINT8 [1,1,H,W] 和 RGB UINT8 输出。"
+                )
             }
             session = loaded
             environment = env
@@ -228,9 +244,16 @@ object MiGanInpaintRuntime {
                 ) {
                     throw IllegalStateException("MI-GAN 输出尺寸不符合预期：${shape.contentToString()}")
                 }
+                if (tensor.info.type != OnnxJavaType.UINT8) {
+                    throw IllegalStateException("MI-GAN 输出类型不是 UINT8：${tensor.info.type}")
+                }
                 val output = tensor.byteBuffer
                     ?: throw IllegalStateException("无法读取 MI-GAN 输出图像")
                 output.rewind()
+                val requiredBytes = INPUT_SIZE * INPUT_SIZE * 3
+                if (output.remaining() < requiredBytes) {
+                    throw IllegalStateException("MI-GAN 输出数据长度不足：${output.remaining()} / $requiredBytes")
+                }
                 val outPixels = IntArray(INPUT_SIZE * INPUT_SIZE)
                 val plane = INPUT_SIZE * INPUT_SIZE
                 for (i in outPixels.indices) {

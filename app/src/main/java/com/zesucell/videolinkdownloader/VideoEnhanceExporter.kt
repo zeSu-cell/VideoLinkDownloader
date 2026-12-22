@@ -10,6 +10,7 @@ import android.os.Looper
 import android.provider.MediaStore
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.effect.Presentation
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.Effects
 import androidx.media3.transformer.ExportException
@@ -27,7 +28,7 @@ object VideoEnhanceExporter {
     }
     private val busy = AtomicBoolean(false)
 
-    fun export(context: Context, source: Uri, level: Int, callback: Callback) {
+    fun export(context: Context, source: Uri, level: Int, outputHeight: Int = 0, callback: Callback) {
         if (!busy.compareAndSet(false, true)) { callback.onError("已有视频正在增强，请稍后再试。"); return }
         val app = context.applicationContext
         val main = Handler(Looper.getMainLooper())
@@ -35,7 +36,13 @@ object VideoEnhanceExporter {
         val output = File(directory, "enhanced_" + System.currentTimeMillis() + ".mp4")
         try {
             if (!directory.exists() && !directory.mkdirs()) throw IllegalStateException("无法创建视频增强临时目录。")
-            val effects = Effects(emptyList(), listOf(PixelateRegionEffect(emptyList(), 0, 18f, level.coerceIn(0, 2))))
+            val videoEffects = buildList {
+                add(PixelateRegionEffect(emptyList(), 0, 18f, level.coerceIn(0, 2)))
+                if (outputHeight in setOf(720, 1080, 1440)) {
+                    add(Presentation.createForHeight(outputHeight))
+                }
+            }
+            val effects = Effects(emptyList(), videoEffects)
             val item = EditedMediaItem.Builder(MediaItem.fromUri(source)).setEffects(effects).build()
             val transformer = Transformer.Builder(app).addListener(object : Transformer.Listener {
                 override fun onCompleted(composition: androidx.media3.transformer.Composition, exportResult: ExportResult) {

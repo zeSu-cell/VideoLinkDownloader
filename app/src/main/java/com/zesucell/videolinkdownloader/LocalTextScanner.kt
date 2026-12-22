@@ -42,6 +42,7 @@ object LocalTextScanner {
         var hits: Int = 0,
         var lastSample: Int = -1,
         var sampleText: String = "",
+        var lastText: String = "",
         val observations: MutableList<Observation> = mutableListOf()
     )
 
@@ -169,7 +170,10 @@ object LocalTextScanner {
                                     (centerX - previousX).toDouble(),
                                     (centerY - previousY).toDouble()
                                 ).toFloat()
-                                val previousText = normalizedText(candidate.sampleText)
+                                // Match against the most recent OCR observation, not the
+                                // accumulated display text. Accumulated text grows over time and
+                                // makes edit-distance matching progressively less reliable.
+                                val previousText = normalizedText(candidate.lastText.ifBlank { candidate.sampleText })
                                 val similarity = textSimilarity(currentText, previousText)
                                 val iou = overlap(previous, bounds)
                                 val sizeRatio = (bounds.width() * bounds.height()) /
@@ -187,7 +191,7 @@ object LocalTextScanner {
                             }.minByOrNull { it.second }?.first
                             if (match == null) {
                                 candidates.add(
-                                    MutableCandidate(RectF(bounds), 1, sample, text).apply {
+                                    MutableCandidate(RectF(bounds), 1, sample, text, text).apply {
                                         observations.add(Observation(timeMs, RectF(bounds)))
                                     }
                                 )
@@ -197,8 +201,11 @@ object LocalTextScanner {
                                     match.lastSample = sample
                                     match.observations.add(Observation(timeMs, RectF(bounds)))
                                 }
-                                if (text.isNotBlank() && !match.sampleText.contains(text)) {
-                                    match.sampleText = (match.sampleText + " " + text).take(60)
+                                if (text.isNotBlank()) {
+                                    match.lastText = text
+                                    if (!match.sampleText.contains(text)) {
+                                        match.sampleText = (match.sampleText + " " + text).trim().take(60)
+                                    }
                                 }
                                 match.bounds.union(bounds)
                             }

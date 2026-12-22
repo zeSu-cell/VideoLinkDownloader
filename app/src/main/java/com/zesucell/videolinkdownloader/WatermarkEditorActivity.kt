@@ -82,7 +82,7 @@ class WatermarkEditorActivity : Activity() {
         video.setVideoURI(uri)
         video.setOnPreparedListener {
             video.start()
-            info.text = "视频已载入。点击“添加区域”，再拖动矩形覆盖水印。"
+            info.text = "视频已载入。拖动矩形移动，拖动右下角圆点调整大小。"
         }
         video.setOnErrorListener { _, what, extra ->
             info.text = "视频预览失败（$what/$extra），仍可尝试使用本地文件导出。"
@@ -179,6 +179,7 @@ class WatermarkEditorActivity : Activity() {
         private var selected = -1
         private var lastX = 0f
         private var lastY = 0f
+        private var resizing = false
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
         init { isClickable = true }
@@ -214,6 +215,7 @@ class WatermarkEditorActivity : Activity() {
                 paint.color = if (index == selected) Color.WHITE else 0xFF74D8FF.toInt()
                 canvas.drawRect(rect, paint)
                 paint.style = Paint.Style.FILL
+                if (index == selected) canvas.drawCircle(rect.right, rect.bottom, 12f, paint)
                 paint.textSize = 28f
                 canvas.drawText("区域 ${index + 1}", rect.left + 8f, rect.top + 30f, paint)
             }
@@ -228,6 +230,10 @@ class WatermarkEditorActivity : Activity() {
                         event.x >= it.left * width && event.x <= it.right * width &&
                         event.y >= it.top * height && event.y <= it.bottom * height
                     }
+                    resizing = selected in regions.indices && kotlin.math.hypot(
+                        (event.x - regions[selected].right * width).toDouble(),
+                        (event.y - regions[selected].bottom * height).toDouble()
+                    ) <= 42.0
                     invalidate()
                     return true
                 }
@@ -236,11 +242,16 @@ class WatermarkEditorActivity : Activity() {
                         val dx = (event.x - lastX) / width
                         val dy = (event.y - lastY) / height
                         val region = regions[selected]
-                        val w = region.width()
-                        val h = region.height()
-                        val left = (region.left + dx).coerceIn(0f, 1f - w)
-                        val top = (region.top + dy).coerceIn(0f, 1f - h)
-                        region.set(left, top, left + w, top + h)
+                        if (resizing) {
+                            region.right = (region.right + dx).coerceIn(region.left + 0.06f, 1f)
+                            region.bottom = (region.bottom + dy).coerceIn(region.top + 0.06f, 1f)
+                        } else {
+                            val w = region.width()
+                            val h = region.height()
+                            val left = (region.left + dx).coerceIn(0f, 1f - w)
+                            val top = (region.top + dy).coerceIn(0f, 1f - h)
+                            region.set(left, top, left + w, top + h)
+                        }
                         lastX = event.x
                         lastY = event.y
                         invalidate()

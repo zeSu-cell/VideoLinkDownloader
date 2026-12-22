@@ -87,12 +87,24 @@ class VideoFrameProcessingLoop(
                         decoded.close()
                     }
                 }
+
+                // Distinguish a video that ends exactly at the configured limit
+                // from one that contains more frames. The old post-loop check
+                // rejected both cases merely because processed == maxFrames.
+                if (processed == maxFrames) {
+                    checkNotCancelled()
+                    val extraFrame = decoder.readFrame()
+                    if (extraFrame != null) {
+                        extraFrame.close()
+                        throw IllegalStateException(
+                            "处理帧数达到安全上限 $maxFrames，已停止，避免超长任务无边界运行。"
+                        )
+                    }
+                }
             }
             checkNotCancelled()
-            if (processed >= maxFrames) {
-                throw IllegalStateException(
-                    "处理帧数达到安全上限 $maxFrames，已停止，避免超长任务无边界运行。"
-                )
+            if (processed == 0) {
+                throw IllegalStateException("视频没有解码出可处理的画面帧")
             }
             listener?.onCompleted(processed)
         } catch (error: InterruptedException) {

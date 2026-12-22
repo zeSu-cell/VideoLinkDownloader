@@ -1,8 +1,10 @@
 package com.zesucell.videolinkdownloader
 
+import android.Manifest
 import android.app.Activity
 import android.app.DownloadManager
 import android.content.Context
+import android.content.pm.PackageManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
@@ -26,6 +28,8 @@ import android.widget.Toast
 
 class MainActivity : Activity() {
     private val pickVideoRequest = 2001
+    private val storagePermissionRequest = 2002
+    private var pendingDownloadUrl: String? = null
     private lateinit var linkInput: EditText
     private lateinit var statusText: TextView
     private val bg = Color.rgb(10, 13, 28)
@@ -153,6 +157,13 @@ class MainActivity : Activity() {
 
     private fun startDirectDownload() {
         val raw = linkInput.text.toString().trim()
+        if (android.os.Build.VERSION.SDK_INT <= 28 &&
+            checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
+        ) {
+            pendingDownloadUrl = raw
+            requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), storagePermissionRequest)
+            return
+        }
         val uri = try { Uri.parse(raw) } catch (_: Exception) { null }
         if (uri == null || uri.scheme !in listOf("http", "https") || uri.host.isNullOrBlank()) {
             linkInput.error = "请输入有效的 http/https 视频直链"
@@ -173,6 +184,26 @@ class MainActivity : Activity() {
             statusText.text = "已提交下载。若链接返回的是网页而非视频文件，下载结果可能无法播放。"
         } catch (e: Exception) {
             Toast.makeText(this, "无法创建下载任务：${e.message}", Toast.LENGTH_LONG).show()
+        }
+    }
+
+
+    @Deprecated("Deprecated in Android API")
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == storagePermissionRequest) {
+            val pending = pendingDownloadUrl
+            pendingDownloadUrl = null
+            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED && pending != null) {
+                linkInput.setText(pending)
+                startDirectDownload()
+            } else {
+                Toast.makeText(this, "需要存储权限才能在旧版 Android 保存到公共 Movies 目录。", Toast.LENGTH_LONG).show()
+            }
         }
     }
 

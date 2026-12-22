@@ -30,6 +30,7 @@ class WatermarkEditorActivity : Activity() {
     private lateinit var strengthLabel: TextView
     private var effectMode = 0
     private var blockSizePx = 18f
+    private var enhanceLevel = 1
     private var scanHandle: LocalTextScanner.ScanHandle? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -177,6 +178,28 @@ class WatermarkEditorActivity : Activity() {
                 override fun onStopTrackingTouch(bar: SeekBar?) {}
             })
         })
+        val enhanceButton = toolButton("画质增强：标准") {
+            enhanceLevel = (enhanceLevel + 1) % 3
+            enhanceButtonLabelUpdate@ run {
+                enhanceButton.text = when (enhanceLevel) {
+                    0 -> "画质增强：关闭"
+                    1 -> "画质增强：标准"
+                    else -> "画质增强：强"
+                }
+            }
+            info.text = when (enhanceLevel) {
+                0 -> "已关闭画质增强，仅执行去水印。"
+                1 -> "已选择标准增强：细节锐化、轻度对比度与色彩优化。"
+                else -> "已选择强增强：更明显的细节锐化与色彩优化，可能放大噪点。"
+            }
+        }
+        root.addView(enhanceButton, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 44).apply { topMargin = 6 })
+        root.addView(TextView(this).apply {
+            text = "本地增强：细节锐化 + 对比度 / 色彩微调。不会凭空恢复丢失细节；当前版本保持原视频分辨率。"
+            textSize = 11f
+            setTextColor(Color.LTGRAY)
+            setPadding(0, 5, 0, 8)
+        })
         root.addView(toolButton("导出处理后的视频") {
             val regions = overlay.snapshot()
             if (regions.isEmpty()) {
@@ -186,7 +209,7 @@ class WatermarkEditorActivity : Activity() {
             video.pause()
             info.text = "正在本地 GPU 处理并导出…请保持应用打开。"
             WatermarkExporter.export(
-                this, uri, regions, effectMode, blockSizePx,
+                this, uri, regions, effectMode, blockSizePx, enhanceLevel,
                 object : WatermarkExporter.Callback {
                     override fun onCompleted(output: Uri) {
                         info.text = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) "导出完成：视频已保存到 Movies/VideoStudio。" else "导出完成：视频已保存到应用专属 Movies 文件夹。"

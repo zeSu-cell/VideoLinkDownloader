@@ -623,6 +623,7 @@ class MainActivity : Activity() {
                 DownloadManager.STATUS_FAILED
         )
         val cursor = manager.query(query)
+        val taskCards = mutableListOf<View>()
         var count = 0
         var activeCount = 0
         var completedCount = 0
@@ -762,7 +763,7 @@ class MainActivity : Activity() {
                     }, LinearLayout.LayoutParams(0, dp(42), 1f))
                 }
                 if (actions.childCount > 0) card.addView(actions, params())
-                root.addView(card, params().apply { bottomMargin = dp(8) })
+                taskCards.add(card)
             }
         }
         val summary = LinearLayout(this).apply {
@@ -789,6 +790,9 @@ class MainActivity : Activity() {
         addTaskMetric(completedCount, "已完成", Color.rgb(37, 157, 112))
         addTaskMetric(failedCount, "失败", Color.rgb(195, 70, 70))
         root.addView(summary, params().apply { bottomMargin = dp(14) })
+        taskCards.forEach { taskCard ->
+            root.addView(taskCard, params().apply { bottomMargin = dp(10) })
+        }
 
         if (count == 0) {
             val emptyState = LinearLayout(this).apply {

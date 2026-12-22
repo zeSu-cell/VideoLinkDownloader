@@ -397,7 +397,7 @@ class WatermarkEditorActivity : Activity() {
                 setMessage("正在提取当前视频帧并进行本地超分…")
                 setCancelable(true)
                 setOnCancelListener {
-                    RealEsrganRuntime.cancelUpscale()
+                    VideoFrameUpscaler.cancel()
                     info.text = "已请求取消当前画面 AI 超分。"
                 }
                 show()

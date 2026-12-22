@@ -13,6 +13,31 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
+        // This app targets current Android phones; avoid packaging unused 32-bit native libraries.
+        ndk {
+            abiFilters += listOf("arm64-v8a")
+        }
+    }
+
+    // Produce an ARM64-only APK instead of a universal APK containing every CPU architecture.
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a")
+            isUniversalApk = false
+        }
+    }
+
+    buildTypes {
+        getByName("release") {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+        }
     }
 
     compileOptions {
@@ -30,7 +55,6 @@ dependencies {
     implementation("androidx.media3:media3-transformer:$media3Version")
     implementation("com.google.mlkit:text-recognition:16.0.1")
     implementation("com.google.mlkit:text-recognition-chinese:16.0.1")
-    // On-device LaMa inpainting runtime (MIT Android integration; model downloaded on demand).
+    // On-device LaMa inpainting runtime (model is downloaded only when AI repair is first used).
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.18.0")
 }
-

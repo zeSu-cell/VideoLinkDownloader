@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import android.webkit.CookieManager
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.net.HttpURLConnection
@@ -26,8 +27,9 @@ object HlsStreamDownloader {
         headers: Map<String, String>,
         onProgress: (Int, Int) -> Unit
     ): Result {
+        val credentialHost = URL(manifestUrl).host
         var currentUrl = manifestUrl
-        var playlist = fetchText(currentUrl, headers)
+        var playlist = fetchText(currentUrl, headers, credentialHost)
         // Resolve a master playlist by choosing the highest advertised bandwidth.
         if (playlist.contains("#EXT-X-STREAM-INF")) {
             val lines = playlist.lines()
@@ -44,7 +46,7 @@ object HlsStreamDownloader {
             }
             currentUrl = variants.maxByOrNull { it.first }?.second
                 ?: error("主播放列表中没有可用的视频清晰度")
-            playlist = fetchText(currentUrl, headers)
+            playlist = fetchText(currentUrl, headers, credentialHost)
         }
 
         require(playlist.startsWith("#EXTM3U")) { "返回内容不是有效的 HLS 播放列表" }
@@ -84,9 +86,9 @@ object HlsStreamDownloader {
         try {
             resolver.openOutputStream(outputUri, "w")!!.use { raw ->
                 BufferedOutputStream(raw).use { output ->
-                    if (initUri != null) copyUrl(initUri, headers, URL(manifestUrl).host, output)
+                    if (initUri != null) copyUrl(initUri, headers, credentialHost, output)
                     segments.forEachIndexed { index, segment ->
-                        copyUrl(segment, headers, URL(manifestUrl).host, output)
+                        copyUrl(segment, headers, credentialHost, output)
                         onProgress(index + 1, segments.size)
                     }
                     output.flush()
@@ -104,8 +106,8 @@ object HlsStreamDownloader {
         }
     }
 
-    private fun fetchText(url: String, headers: Map<String, String>): String {
-        val connection = open(url, headers)
+    private fun fetchText(url: String, headers: Map<String, String>, credentialHost: String): String {
+        val connection = open(url, headersForUrl(url, headers, credentialHost))
         try {
             require(connection.responseCode in 200..299) { "读取播放列表失败：HTTP ${connection.responseCode}" }
             return connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
@@ -114,9 +116,8 @@ object HlsStreamDownloader {
         }
     }
 
-    private fun copyUrl(url: String, headers: Map<String, String>, cookieHost: String, output: BufferedOutputStream) {
-        val safeHeaders = if (URL(url).host.equals(cookieHost, true)) headers else headers.filterKeys { !it.equals("Cookie", true) }
-        val connection = open(url, safeHeaders)
+    private fun copyUrl(url: String, headers: Map<String, String>, credentialHost: String, output: BufferedOutputStream) {
+        val connection = open(url, headersForUrl(url, headers, credentialHost))
         try {
             require(connection.responseCode in 200..299) { "媒体分段下载失败：HTTP ${connection.responseCode}" }
             BufferedInputStream(connection.inputStream).use { input ->
@@ -130,6 +131,19 @@ object HlsStreamDownloader {
         } finally {
             connection.disconnect()
         }
+    }
+
+    private fun headersForUrl(url: String, headers: Map<String, String>, credentialHost: String): Map<String, String> {
+        val sameHost = URL(url).host.equals(credentialHost, true)
+        val result = headers.filterKeys { sameHost || !it.equals("Cookie", true) }.toMutableMap()
+        // Do not forward captured cookies to a different CDN host. Use only cookies
+        // that Android's cookie store says are valid for this exact request URL.
+        if (result.keys.none { it.equals("Cookie", true) }) {
+            CookieManager.getInstance().getCookie(url)?.takeIf { it.isNotBlank() }?.let {
+                result["Cookie"] = it
+            }
+        }
+        return result
     }
 
     private fun open(url: String, headers: Map<String, String>): HttpURLConnection {

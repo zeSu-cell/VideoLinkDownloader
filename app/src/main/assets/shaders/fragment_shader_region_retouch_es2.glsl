@@ -40,14 +40,23 @@ vec4 blurAt(vec2 uv) {
 vec4 applyRegion(vec4 originalColor, vec4 r, vec2 uv) {
   vec2 minUv = vec2(r.x, 1.0 - r.w);
   vec2 maxUv = vec2(r.z, 1.0 - r.y);
-  if (uv.x >= minUv.x && uv.x <= maxUv.x &&
-      uv.y >= minUv.y && uv.y <= maxUv.y) {
+  float feather = max(2.0 / min(uFrameSize.x, uFrameSize.y), 0.002);
+  float edgeDistance = min(
+    min(uv.x - minUv.x, maxUv.x - uv.x),
+    min(uv.y - minUv.y, maxUv.y - uv.y)
+  );
+  if (uv.x >= minUv.x - feather && uv.x <= maxUv.x + feather &&
+      uv.y >= minUv.y - feather && uv.y <= maxUv.y + feather) {
+    vec4 retouched;
     if (uMode == 0) {
       vec2 pixel = floor(uv * uFrameSize / uBlockSizePx) * uBlockSizePx;
       vec2 snappedUv = (pixel + vec2(uBlockSizePx * 0.5)) / uFrameSize;
-      return texture2D(uTexSampler, clamp(snappedUv, vec2(0.0), vec2(1.0)));
+      retouched = texture2D(uTexSampler, clamp(snappedUv, vec2(0.0), vec2(1.0)));
+    } else {
+      retouched = blurAt(uv);
     }
-    return blurAt(uv);
+    float blend = smoothstep(-feather, feather, edgeDistance);
+    return mix(originalColor, retouched, blend);
   }
   return originalColor;
 }

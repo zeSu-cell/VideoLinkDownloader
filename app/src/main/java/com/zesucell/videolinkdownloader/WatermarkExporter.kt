@@ -39,62 +39,55 @@ object WatermarkExporter {
             callback.onError("请先添加至少一个遮挡区域。")
             return
         }
-
         if (activeTransformer != null) {
             callback.onError("已有视频正在导出，请稍后再试。")
             return
         }
-        val tempDir = File(context.cacheDir, "video-studio-export")
+
+        val appContext = context.applicationContext
+        val tempDir = File(appContext.cacheDir, "video-studio-export")
         if (!tempDir.exists() && !tempDir.mkdirs()) {
             callback.onError("无法创建临时导出目录。")
             return
         }
         val tempOutput = File(tempDir, "retouch_${System.currentTimeMillis()}.mp4")
-        val immutableRegions = regions.map { RectF(it) }
-
-
-
-        val editedItem = EditedMediaItem.Builder(MediaItem.fromUri(source))
-            .setEffects(Effects(emptyList(), listOf(PixelateRegionEffect(immutableRegions, mode, blockSizePx))))
-            .build()
-
-        val mainHandler = Handler(Looper.getMainLooper())
-        val transformer = Transformer.Builder(context)
-            .addListener(object : Transformer.Listener {
-                override fun onCompleted(
-                    composition: androidx.media3.transformer.Composition,
-                    exportResult: ExportResult
-                ) {
-                    try {
-                        val savedUri = publishOutput(context, tempOutput)
-                        tempOutput.delete()
-                        activeTransformer = null
-                        mainHandler.post { callback.onCompleted(savedUri) }
-                    } catch (error: Exception) {
-                        activeTransformer = null
-                        tempOutput.delete()
-                        mainHandler.post {
-                            callback.onError(error.message ?: "保存处理后的视频失败。")
+        try {
+            val immutableRegions = regions.take(12).map { RectF(it) }
+            val editedItem = EditedMediaItem.Builder(MediaItem.fromUri(source))
+                .setEffects(Effects(emptyList(), listOf(PixelateRegionEffect(immutableRegions, mode, blockSizePx))))
+                .build()
+            val mainHandler = Handler(Looper.getMainLooper())
+            val transformer = Transformer.Builder(appContext)
+                .addListener(object : Transformer.Listener {
+                    override fun onCompleted(
+                        composition: androidx.media3.transformer.Composition,
+                        exportResult: ExportResult
+                    ) {
+                        try {
+                            val savedUri = publishOutput(appContext, tempOutput)
+                            tempOutput.delete()
+                            activeTransformer = null
+                            mainHandler.post { callback.onCompleted(savedUri) }
+                        } catch (error: Exception) {
+                            activeTransformer = null
+                            tempOutput.delete()
+                            mainHandler.post { callback.onError(error.message ?: "保存处理后的视频失败。") }
                         }
                     }
-                }
 
-                override fun onError(
-                    composition: androidx.media3.transformer.Composition,
-                    exportResult: ExportResult,
-                    exportException: ExportException
-                ) {
-                    activeTransformer = null
-                    tempOutput.delete()
-                    mainHandler.post {
-                        callback.onError(exportException.message ?: "视频处理失败。")
+                    override fun onError(
+                        composition: androidx.media3.transformer.Composition,
+                        exportResult: ExportResult,
+                        exportException: ExportException
+                    ) {
+                        activeTransformer = null
+                        tempOutput.delete()
+                        mainHandler.post { callback.onError(exportException.message ?: "视频处理失败。") }
                     }
-                }
-            })
-            .build()
+                })
+                .build()
 
-        activeTransformer = transformer
-        try {
+            activeTransformer = transformer
             transformer.start(editedItem, tempOutput.absolutePath)
         } catch (error: Exception) {
             activeTransformer = null
@@ -102,7 +95,6 @@ object WatermarkExporter {
             callback.onError(error.message ?: "无法启动视频导出。")
         }
     }
-
     private fun publishOutput(context: Context, sourceFile: File): Uri {
         val name = "VideoStudio_retouch_${System.currentTimeMillis()}.mp4"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {

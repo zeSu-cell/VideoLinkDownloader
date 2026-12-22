@@ -22,7 +22,7 @@ import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.Transformer
 import java.io.File
 
-@UnstableApi
+@OptIn(UnstableApi::class)
 object WatermarkExporter {
     interface Callback {
         fun onCompleted(output: Uri)

@@ -145,6 +145,9 @@ object WatermarkExporter {
         }
     }
     private fun publishOutput(context: Context, sourceFile: File): Uri {
+        if (!sourceFile.isFile || sourceFile.length() <= 0L) {
+            throw IllegalStateException("处理后的视频文件为空或不存在，未保存到相册。")
+        }
         val name = "VideoStudio_retouch_${System.currentTimeMillis()}.mp4"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val values = ContentValues().apply {

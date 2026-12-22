@@ -188,7 +188,7 @@ class MainActivity : Activity() {
                                 ).substringAfterLast('/')
                                 val request = DownloadManager.Request(Uri.parse(resolved.url))
                                     .setTitle(displayTitle)
-                                    .setDescription("全能视频助手 · 已验证视频资源")
+                                    .setDescription("视频工作站 · 已验证视频资源")
                                     .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                                     .setAllowedOverMetered(true)
                                     .setAllowedOverRoaming(false)

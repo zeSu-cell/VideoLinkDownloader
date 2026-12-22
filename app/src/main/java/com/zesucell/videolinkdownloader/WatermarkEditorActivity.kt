@@ -193,8 +193,8 @@ class WatermarkEditorActivity : Activity() {
         root.addView(editRow)
 
         root.addView(toolButton("AI 智能修复当前帧（MI-GAN）") {
-            val region = overlay.snapshot().firstOrNull()
-            if (region == null) {
+            val regions = overlay.snapshot()
+            if (regions.isEmpty()) {
                 info.text = "请先点击“自动扫描”或手动添加区域，再进行 AI 修复。"
                 return@toolButton
             }
@@ -205,7 +205,7 @@ class WatermarkEditorActivity : Activity() {
                 setCancelable(false)
                 show()
             }
-            VideoFrameMiGanRepair.repair(this, uri, video.currentPosition.toLong(), region,
+            VideoFrameMiGanRepair.repair(this, uri, video.currentPosition.toLong(), regions,
                 object : VideoFrameMiGanRepair.Callback {
                     override fun onProgress(message: String) {
                         runOnUiThread {

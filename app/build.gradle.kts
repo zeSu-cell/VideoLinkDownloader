@@ -30,5 +30,7 @@ dependencies {
     implementation("androidx.media3:media3-transformer:$media3Version")
     implementation("com.google.mlkit:text-recognition:16.0.1")
     implementation("com.google.mlkit:text-recognition-chinese:16.0.1")
+    // On-device LaMa inpainting runtime (MIT Android integration; model downloaded on demand).
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.18.0")
 }
 

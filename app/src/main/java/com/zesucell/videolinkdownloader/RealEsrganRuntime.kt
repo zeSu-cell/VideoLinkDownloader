@@ -9,6 +9,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.zip.ZipInputStream
 import kotlin.concurrent.thread
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Optional local Real-ESRGAN/NCNN runtime.
@@ -35,7 +36,16 @@ object RealEsrganRuntime {
         fun onError(message: String)
     }
 
+    private val upscaleCancelled = AtomicBoolean(false)
+    @Volatile private var activeProcess: Process? = null
+
     fun isInstalled(context: Context): Boolean = findRuntime(context) != null
+
+    fun cancelUpscale() {
+        upscaleCancelled.set(true)
+        activeProcess?.destroy()
+        if (activeProcess?.isAlive == true) activeProcess?.destroyForcibly()
+    }
 
     fun install(context: Context, callback: InstallCallback) {
         val app = context.applicationContext
@@ -169,6 +179,7 @@ object RealEsrganRuntime {
         callback: ProcessCallback
     ) {
         thread(name = "realesrgan-frame") {
+            upscaleCancelled.set(false)
             try {
                 require(input.isFile) { "找不到待处理图片帧" }
                 val runtime = findRuntime(context) ?: throw IllegalStateException("请先下载并安装 AI 模型")
@@ -184,14 +195,17 @@ object RealEsrganRuntime {
                     "-m", runtime.modelDirectory.absolutePath
                 )
                 val gpu = runCatching {
+                    check(!upscaleCancelled.get()) { "已取消 AI 超分处理。" }
                     output.delete()
                     runProcess(common + listOf("-g", "0"))
                     if (!output.isFile || output.length() == 0L) {
                         throw IllegalStateException("Vulkan 未生成有效结果")
                     }
                 }
+                if (upscaleCancelled.get()) throw InterruptedException("已取消 AI 超分处理。")
                 val backend = if (gpu.isSuccess) "Vulkan GPU" else {
                     output.delete()
+                    check(!upscaleCancelled.get()) { "已取消 AI 超分处理。" }
                     runProcess(common + listOf("-g", "-1"))
                     if (!output.isFile || output.length() == 0L) {
                         throw IllegalStateException("CPU 模式没有生成有效结果")
@@ -201,7 +215,7 @@ object RealEsrganRuntime {
                 callback.onComplete(output, backend)
             } catch (error: Exception) {
                 output.delete()
-                callback.onError(error.message ?: "AI 超分处理失败")
+                callback.onError(if (upscaleCancelled.get()) "已取消 AI 超分处理。" else error.message ?: "AI 超分处理失败")
             }
         }
     }
@@ -228,6 +242,7 @@ object RealEsrganRuntime {
     }
 
     private fun runProcess(arguments: List<String>) {
+        check(!upscaleCancelled.get()) { "已取消 AI 超分处理。" }
         val executableDirectory = File(arguments.first()).parentFile
             ?: throw IllegalStateException("AI 引擎运行目录无效")
         val process = ProcessBuilder(arguments)
@@ -242,6 +257,7 @@ object RealEsrganRuntime {
                 }
             }
             .start()
+        activeProcess = process
         val reader = java.util.concurrent.Executors.newSingleThreadExecutor()
         try {
             val outputFuture = reader.submit<String> {
@@ -261,6 +277,7 @@ object RealEsrganRuntime {
         } finally {
             reader.shutdownNow()
             if (process.isAlive) process.destroyForcibly()
+            if (activeProcess === process) activeProcess = null
         }
     }
 }

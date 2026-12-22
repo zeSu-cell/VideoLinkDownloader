@@ -447,11 +447,11 @@ class MainActivity : Activity() {
         val root = pageRoot()
         root.addView(text("本地文件", 26f, white, true), params())
         root.addView(text("快速浏览和打开手机中已保存的媒体文件。", 13f, muted)
-            .apply { setPadding(0, dp(8), 0, dp(16)) }, params())
+            .apply { setPadding(0, dp(8), 0, dp(18)) }, params())
         val browseHeading = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(2), 0, 0, dp(10))
+            setPadding(dp(2), 0, 0, dp(12))
         }
         browseHeading.addView(text("▦", 20f, Color.rgb(48, 132, 239), true),
             LinearLayout.LayoutParams(dp(30), ViewGroup.LayoutParams.WRAP_CONTENT))
@@ -469,9 +469,9 @@ class MainActivity : Activity() {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 background = GlassUi.surface(this@MainActivity, 22, true)
-                setPadding(dp(15), dp(14), dp(15), dp(14))
-                elevation = dp(5).toFloat()
-                minimumHeight = dp(76)
+                setPadding(dp(16), dp(15), dp(16), dp(15))
+                elevation = dp(6).toFloat()
+                minimumHeight = dp(84)
                 isClickable = true
                 isFocusable = true
                 foreground = RippleDrawable(
@@ -489,26 +489,26 @@ class MainActivity : Activity() {
                     setStroke(dp(1), Color.argb(58, Color.red(entry.tint), Color.green(entry.tint), Color.blue(entry.tint)))
                 }
             }
-            card.addView(icon, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(14) })
+            card.addView(icon, LinearLayout.LayoutParams(dp(50), dp(50)).apply { marginEnd = dp(15) })
             val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             labels.addView(text(entry.title, 16f, white, true), params())
             labels.addView(text(entry.detail, 12f, muted).apply {
                 setPadding(0, dp(4), 0, 0)
             }, params())
             card.addView(labels, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            card.addView(text("›", 28f, muted), LinearLayout.LayoutParams(dp(22), -2))
-            root.addView(card, params().apply { bottomMargin = dp(12) })
+            card.addView(text("›", 28f, Color.rgb(126, 145, 171)), LinearLayout.LayoutParams(dp(22), -2))
+            root.addView(card, params().apply { bottomMargin = dp(13) })
         }
 
         val locationCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = GlassUi.surface(this@MainActivity, 20, true)
-            setPadding(dp(16), dp(15), dp(16), dp(15))
-            elevation = dp(3).toFloat()
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+            elevation = dp(4).toFloat()
         }
-        locationCard.addView(text("默认保存位置", 14f, white, true), params())
+        locationCard.addView(text("⌖  默认保存位置", 14f, white, true), params())
         locationCard.addView(text("视频：Movies/VideoStudio\nB站音频：Music/BiliAudioExtractor", 12f, muted)
-            .apply { setPadding(0, dp(7), 0, 0) }, params())
+            .apply { setPadding(0, dp(8), 0, 0) }, params())
         root.addView(locationCard, params().apply { topMargin = dp(4) })
         root.addView(text("文件访问由 Android 系统选择器完成，应用不会扫描整个手机存储空间。", 11f, muted)
             .apply { setPadding(dp(2), dp(12), dp(2), dp(8)) }, params())

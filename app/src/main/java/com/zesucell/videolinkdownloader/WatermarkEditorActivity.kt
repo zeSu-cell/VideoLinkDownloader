@@ -54,13 +54,13 @@ class WatermarkEditorActivity : Activity() {
         root.addView(TextView(this).apply {
             text = "视频去水印编辑器"
             textSize = 24f
-            setTextColor(Color.WHITE)
+            setTextColor(Color.rgb(39, 49, 69))
             setTypeface(typeface, android.graphics.Typeface.BOLD)
         })
         root.addView(TextView(this).apply {
             text = "本地文字候选扫描 · 区域马赛克 / 模糊 · 导出后查看效果"
             textSize = 13f
-            setTextColor(Color.LTGRAY)
+            setTextColor(Color.rgb(105, 117, 138))
             setPadding(0, 6, 0, 12)
         })
 
@@ -83,7 +83,7 @@ class WatermarkEditorActivity : Activity() {
         info = TextView(this).apply {
             text = "正在载入本地视频…"
             textSize = 12f
-            setTextColor(Color.LTGRAY)
+            setTextColor(Color.rgb(105, 117, 138))
             setPadding(0, 10, 0, 8)
         }
         root.addView(info)
@@ -176,7 +176,7 @@ class WatermarkEditorActivity : Activity() {
         root.addView(TextView(this).apply {
             text = "自动模式会扫描多帧，优先处理重复出现的固定文字标识，并尽量避开底部居中字幕。当前自动修复采用局部柔化，不保证识别所有图形/动态水印；导出后请检查结果。"
             textSize = 11f
-            setTextColor(Color.LTGRAY)
+            setTextColor(Color.rgb(105, 117, 138))
             setPadding(0, 5, 0, 8)
         })
 
@@ -231,7 +231,7 @@ class WatermarkEditorActivity : Activity() {
         root.addView(TextView(this).apply {
             text = "使用本地 LaMa 神经网络修复当前播放帧的识别区域。首次使用需联网下载模型；后续推理在手机本地完成。此入口用于单帧效果验证，完整视频级时序修复仍在集成中。"
             textSize = 11f
-            setTextColor(Color.LTGRAY)
+            setTextColor(Color.rgb(105, 117, 138))
             setPadding(0, 5, 0, 8)
         })
 
@@ -247,7 +247,7 @@ class WatermarkEditorActivity : Activity() {
 
         strengthLabel = TextView(this).apply {
             text = "处理强度（模糊半径 / 像素块）：${blockSizePx.toInt()} px"
-            setTextColor(Color.WHITE)
+            setTextColor(Color.rgb(39, 49, 69))
             textSize = 13f
             setPadding(0, 8, 0, 0)
         }
@@ -282,7 +282,7 @@ class WatermarkEditorActivity : Activity() {
         root.addView(TextView(this).apply {
             text = "本地增强：细节锐化 + 对比度 / 色彩微调。不会凭空恢复丢失细节。"
             textSize = 11f
-            setTextColor(Color.LTGRAY)
+            setTextColor(Color.rgb(105, 117, 138))
             setPadding(0, 5, 0, 8)
         })
         lateinit var resolutionButton: Button
@@ -304,13 +304,13 @@ class WatermarkEditorActivity : Activity() {
         root.addView(TextView(this).apply {
             text = "尺寸缩放不会凭空生成真实细节。AI 超分模型正在评估适合 Android 本地运行的集成方案。"
             textSize = 11f
-            setTextColor(Color.LTGRAY)
+            setTextColor(Color.rgb(105, 117, 138))
             setPadding(0, 5, 0, 8)
         })
         root.addView(TextView(this).apply {
             text = "一键增强整段视频：自动采用保守的清晰度、对比度和色彩优化，保留原视频声音并输出新文件。此功能为本地 GPU 画面增强，不等同于 AI 超分。"
             textSize = 11f
-            setTextColor(Color.LTGRAY)
+            setTextColor(Color.rgb(105, 117, 138))
             setPadding(0, 10, 0, 8)
         })
         root.addView(toolButton("一键增强整段视频（自动）") {
@@ -338,7 +338,7 @@ class WatermarkEditorActivity : Activity() {
         root.addView(TextView(this).apply {
             text = "AI 超分当前画面：读取播放头所在帧，使用本地 Real-ESRGAN 放大 4 倍并保存为图片；不会改动原视频。"
             textSize = 11f
-            setTextColor(Color.LTGRAY)
+            setTextColor(Color.rgb(105, 117, 138))
             setPadding(0, 5, 0, 8)
         })
         root.addView(toolButton("AI 超分当前画面（4倍）") {
@@ -416,7 +416,7 @@ class WatermarkEditorActivity : Activity() {
         text = label
         isAllCaps = false
         textSize = 13f
-        setTextColor(Color.WHITE)
+        setTextColor(Color.rgb(39, 49, 69))
         background = GlassUi.button(this@WatermarkEditorActivity)
         elevation = dp(3).toFloat()
         setOnClickListener { action() }
@@ -487,7 +487,7 @@ class WatermarkEditorActivity : Activity() {
                 canvas.drawRect(rect, paint)
                 paint.style = Paint.Style.STROKE
                 paint.strokeWidth = if (index == selected) 4f else 2f
-                paint.color = if (index == selected) Color.WHITE else 0xFF74D8FF.toInt()
+                paint.color = if (index == selected) Color.rgb(39, 49, 69) else 0xFF74D8FF.toInt()
                 canvas.drawRect(rect, paint)
                 paint.style = Paint.Style.FILL
                 if (index == selected) canvas.drawCircle(rect.right, rect.bottom, 12f, paint)

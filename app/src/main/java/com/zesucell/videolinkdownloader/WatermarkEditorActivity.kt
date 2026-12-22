@@ -496,7 +496,11 @@ class WatermarkEditorActivity : Activity() {
             setMessage("正在下载开源运行文件和模型，请保持网络连接…")
             setProgressStyle(android.app.ProgressDialog.STYLE_HORIZONTAL)
             isIndeterminate = true
-            setCancelable(false)
+            setCancelable(true)
+            setOnCancelListener {
+                RealEsrganRuntime.cancelInstall()
+                info.text = "已请求取消 AI 模型安装，正在停止下载或解压…"
+            }
             show()
         }
         RealEsrganRuntime.install(this, object : RealEsrganRuntime.InstallCallback {

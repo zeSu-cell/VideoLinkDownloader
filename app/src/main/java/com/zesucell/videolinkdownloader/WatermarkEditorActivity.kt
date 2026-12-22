@@ -48,18 +48,18 @@ class WatermarkEditorActivity : Activity() {
         }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(18, 22, 18, 18)
+            setPadding(dp(18), dp(48), dp(18), dp(20))
             background = GlassUi.page(this@WatermarkEditorActivity)
         }
         scroll.addView(root)
         root.addView(TextView(this).apply {
-            text = "AI 视频画质修复中心"
+            text = "视频去水印"
             textSize = 24f
             setTextColor(Color.rgb(39, 49, 69))
             setTypeface(typeface, android.graphics.Typeface.BOLD)
         })
         root.addView(TextView(this).apply {
-            text = "统一工作台：AI 去水印 · 当前帧内容修复 · 整段视频画质增强 · AI 超分"
+            text = "框选水印区域，预览效果后导出处理视频"
             textSize = 13f
             setTextColor(Color.rgb(105, 117, 138))
             setPadding(0, 6, 0, 12)
@@ -106,7 +106,7 @@ class WatermarkEditorActivity : Activity() {
             if (videoWidth > 0 && videoHeight > 0) {
                 val metrics = resources.displayMetrics
                 val availableWidth = metrics.widthPixels - (36 * metrics.density).toInt()
-                val availableHeight = (metrics.heightPixels * 0.38f).toInt()
+                val availableHeight = minOf((metrics.heightPixels * 0.30f).toInt(), dp(260))
                 val aspect = videoWidth.toFloat() / videoHeight.toFloat()
                 val previewWidth = minOf(availableWidth, (availableHeight * aspect).toInt())
                 val previewHeight = (previewWidth / aspect).toInt()
@@ -211,7 +211,7 @@ class WatermarkEditorActivity : Activity() {
                 topMargin = 8
             })
         root.addView(TextView(this).apply {
-            text = "自动扫描会记录文字水印在不同时间点的位置，并在导出时进行位置插值追踪；非文字 Logo、快速移动或被遮挡的水印建议手动调整。MI-GAN 目前用于单帧内容修复，整段 AI 内容补全仍在开发。"
+            text = "自动扫描会寻找疑似文字水印。请检查识别区域，避免把字幕或画面主体误选进去；Logo 水印可手动框选。"
             textSize = 11f
             setTextColor(Color.rgb(105, 117, 138))
             setPadding(0, 5, 0, 8)
@@ -270,7 +270,7 @@ class WatermarkEditorActivity : Activity() {
                 topMargin = 8
             })
         root.addView(TextView(this).apply {
-            text = "使用免费开源 MI-GAN ONNX 模型在手机本地修复当前播放帧。首次联网下载约 28MB 模型并校验文件；之后可离线推理。当前入口用于单帧效果验证，整段视频连续 AI 修复仍需后续集成。"
+            text = "此功能用于修复当前播放帧并保存为图片，不会替代整段视频去水印。"
             textSize = 11f
             setTextColor(Color.rgb(105, 117, 138))
             setPadding(0, 5, 0, 8)
@@ -305,7 +305,7 @@ class WatermarkEditorActivity : Activity() {
                 override fun onStopTrackingTouch(bar: SeekBar?) {}
             })
         })
-        lateinit var enhanceButton: Button
+        lateinit var enhanceButton: TextView
         enhanceButton = toolButton("画质增强：标准") {
             enhanceLevel = (enhanceLevel + 1) % 3
             enhanceButton.text = when (enhanceLevel) {
@@ -321,12 +321,12 @@ class WatermarkEditorActivity : Activity() {
         }
         root.addView(enhanceButton, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 44).apply { topMargin = 6 })
         root.addView(TextView(this).apply {
-            text = "视频增强与去水印可在同一次整段导出中执行：细节锐化、对比度 / 色彩微调。此处理不是 AI 超分，不会凭空恢复丢失细节。"
+            text = "可在导出时同时进行轻度锐化和色彩优化；增强效果取决于原视频质量。"
             textSize = 11f
             setTextColor(Color.rgb(105, 117, 138))
             setPadding(0, 5, 0, 8)
         })
-        lateinit var resolutionButton: Button
+        lateinit var resolutionButton: TextView
         resolutionButton = toolButton("输出尺寸：保持原分辨率") {
             outputHeight = when (outputHeight) {
                 0 -> 720
@@ -343,13 +343,13 @@ class WatermarkEditorActivity : Activity() {
         }
         root.addView(resolutionButton, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 44).apply { topMargin = 6 })
         root.addView(TextView(this).apply {
-            text = "Real-ESRGAN 本地 AI 超分已接入当前画面处理；整段视频逐帧 AI 超分仍在开发。尺寸缩放本身不会凭空生成真实细节。"
+            text = "输出尺寸调整只改变画面尺寸，不等同于 AI 超分辨率。"
             textSize = 11f
             setTextColor(Color.rgb(105, 117, 138))
             setPadding(0, 5, 0, 8)
         })
         root.addView(TextView(this).apply {
-            text = "单独增强整段视频：无需选区即可处理全片。若要同时去水印和增强，请先添加/扫描水印区域，再使用上方“一键修复并增强整段视频”。当前全片增强为本地 GPU 效果处理，不等同于 AI 超分。"
+            text = "整段画质增强可单独使用；如需同时去水印，请先框选水印区域再导出。"
             textSize = 11f
             setTextColor(Color.rgb(105, 117, 138))
             setPadding(0, 10, 0, 8)
@@ -598,13 +598,17 @@ class WatermarkEditorActivity : Activity() {
         topMargin = 6
     }
 
-    private fun toolButton(label: String, action: () -> Unit) = Button(this).apply {
+    private fun toolButton(label: String, action: () -> Unit) = TextView(this).apply {
         text = label
-        isAllCaps = false
-        textSize = 13f
+        textSize = 14f
         setTextColor(Color.rgb(39, 49, 69))
+        gravity = Gravity.CENTER
+        includeFontPadding = false
+        setPadding(dp(10), dp(8), dp(10), dp(8))
         background = GlassUi.button(this@WatermarkEditorActivity)
         elevation = dp(3).toFloat()
+        isClickable = true
+        isFocusable = true
         setOnClickListener { action() }
     }
 

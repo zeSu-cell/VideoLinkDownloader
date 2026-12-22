@@ -20,11 +20,8 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-      - name: Download high-resolution Guilin karst background
-        run: |
-          mkdir -p app/src/main/res/drawable-nodpi
-          curl --fail --location --retry 3 --retry-delay 2 --output app/src/main/res/drawable-nodpi/home_scenic.jpg "https://images.unsplash.com/photo-1580051720092-e5b00bb5582b?auto=format&fit=crop&fm=jpg&ixlib=rb-4.1.0&q=88&w=2000"
-          test "$(file -b app/src/main/res/drawable-nodpi/home_scenic.jpg | grep -c JPEG)" -eq 1
+      - name: Verify bundled scenic background
+        run: test -s app/src/main/res/drawable-nodpi/home_scenic.jpg
       - name: Build ARM64 debug APK
         run: gradle assembleDebug
       - name: Upload ARM64 APK

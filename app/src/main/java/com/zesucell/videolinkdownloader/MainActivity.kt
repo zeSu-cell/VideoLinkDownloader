@@ -94,13 +94,14 @@ class MainActivity : Activity() {
         root.addView(text("核心功能", 19f, white, true), params())
         root.addView(text("选择你要使用的工具", 12f, muted).apply { setPadding(0, dp(4), 0, dp(12)) }, params())
 
+        data class Feature(val icon: String, val title: String, val description: String, val action: () -> Unit)
         val cards = listOf(
-            Triple("⬇", "视频下载", "下载可直接访问的视频文件") { startDirectDownload() },
-            Triple("✧", "AI 去水印", "本地优先 · 自动识别与手动选区") { openVideoPicker() },
-            Triple("♫", "B站音频提取", "识别公开视频 · 提取可用音轨") {
+            Feature("⬇", "视频下载", "下载可直接访问的视频文件") { startDirectDownload() },
+            Feature("✧", "AI 去水印", "本地优先 · 自动识别与手动选区") { openVideoPicker() },
+            Feature("♫", "B站音频提取", "识别公开视频 · 提取可用音轨") {
                 startActivity(Intent(this, BiliAudioActivity::class.java))
             },
-            Triple("▣", "本地文件", "打开手机中的视频和音频") { openLocalFiles() }
+            Feature("▣", "本地文件", "打开手机中的视频和音频") { openLocalFiles() }
         )
         cards.forEach { item ->
             val card = LinearLayout(this).apply {
@@ -109,11 +110,11 @@ class MainActivity : Activity() {
                 setPadding(dp(16), dp(14), dp(16), dp(14))
                 isClickable = true
                 isFocusable = true
-                setOnClickListener { item.third.invoke() }
+                setOnClickListener { item.action() }
             }
-            card.addView(text(item.first, 24f, Color.rgb(169, 151, 255), true), params())
-            card.addView(text(item.second, 16f, white, true).apply { setPadding(0, dp(5), 0, dp(3)) }, params())
-            card.addView(text(item.thirdDescription(), 12f, muted), params())
+            card.addView(text(item.icon, 24f, Color.rgb(169, 151, 255), true), params())
+            card.addView(text(item.title, 16f, white, true).apply { setPadding(0, dp(5), 0, dp(3)) }, params())
+            card.addView(text(item.description, 12f, muted), params())
             root.addView(card, params().apply { bottomMargin = dp(10) })
         }
 

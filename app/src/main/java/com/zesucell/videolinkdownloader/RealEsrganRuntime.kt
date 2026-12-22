@@ -202,7 +202,20 @@ object RealEsrganRuntime {
                 val finalRoot = File(root, "runtime")
                 val backupRoot = File(root, "runtime.previous")
                 if (backupRoot.exists()) {
-                    if (!finalRoot.exists()) {
+                    val currentExe = finalRoot.walkTopDown().firstOrNull {
+                        it.isFile && it.name == "realsr-ncnn" && isArm64Elf(it)
+                    }
+                    val currentModelValid = finalRoot.walkTopDown().any { directory ->
+                        if (!directory.isDirectory || !directory.name.startsWith("models-")) false
+                        else {
+                            val names = directory.listFiles().orEmpty().map { it.name }.toSet()
+                            names.any { it.endsWith(".param") &&
+                                it.removeSuffix(".param") + ".bin" in names }
+                        }
+                    }
+                    val currentRuntimeValid = currentExe != null && currentModelValid
+                    if (!currentRuntimeValid) {
+                        finalRoot.deleteRecursively()
                         if (!backupRoot.renameTo(finalRoot)) {
                             throw IllegalStateException("发现旧模型备份但无法恢复，已停止安装以保护数据。")
                         }

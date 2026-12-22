@@ -22,12 +22,16 @@ class PixelateRegionEffect(
     regions: List<RectF>,
     private val mode: Int,
     private val blockSizePx: Float,
-    private val enhanceLevel: Int = 0
+    private val enhanceLevel: Int = 0,
+    private val regionTracks: List<LocalTextScanner.Candidate> = emptyList()
 ) : GlEffect {
     private val normalizedRegions = regions.take(MAX_REGIONS).map { RectF(it) }
+    private val normalizedTracks = regionTracks.take(MAX_REGIONS)
 
     override fun toGlShaderProgram(context: Context, useHdr: Boolean): GlShaderProgram {
-        return RegionShaderProgram(context, useHdr, normalizedRegions, mode, blockSizePx, enhanceLevel)
+        return RegionShaderProgram(
+            context, useHdr, normalizedRegions, mode, blockSizePx, enhanceLevel, normalizedTracks
+        )
     }
 
     private class RegionShaderProgram(
@@ -36,8 +40,10 @@ class PixelateRegionEffect(
         regions: List<RectF>,
         mode: Int,
         blockSizePx: Float,
-        enhanceLevel: Int
+        enhanceLevel: Int,
+        regionTracks: List<LocalTextScanner.Candidate>
     ) : BaseGlShaderProgram(useHdr, 1) {
+        private val dynamicTracks = regionTracks.take(MAX_REGIONS)
         private val program: GlProgram
 
         init {
@@ -61,17 +67,15 @@ class PixelateRegionEffect(
             program.setFloatsUniform("uTransformationMatrix", identity)
             program.setFloatsUniform("uTexTransformationMatrix", identity)
             regions.forEachIndexed { index, rect ->
-                program.setFloatsUniform(
-                    "uRegion$index",
-                    floatArrayOf(
-                        rect.left.coerceIn(0f, 1f),
-                        rect.top.coerceIn(0f, 1f),
-                        rect.right.coerceIn(0f, 1f),
-                        rect.bottom.coerceIn(0f, 1f)
-                    )
-                )
+                setRegionUniform(index, rect)
             }
-            program.setIntUniform("uRegionCount", regions.size)
+            dynamicTracks.forEachIndexed { index, track ->
+                setRegionUniform(index, track.bounds)
+            }
+            program.setIntUniform(
+                "uRegionCount",
+                if (dynamicTracks.isNotEmpty()) dynamicTracks.size else regions.size
+            )
             program.setIntUniform("uMode", mode.coerceIn(0, 1))
             program.setFloatUniform("uBlockSizePx", blockSizePx.coerceIn(4f, 64f))
             program.setIntUniform("uEnhanceLevel", enhanceLevel.coerceIn(0, 2))
@@ -85,6 +89,12 @@ class PixelateRegionEffect(
         override fun drawFrame(inputTexId: Int, presentationTimeUs: Long) {
             try {
                 program.use()
+                if (dynamicTracks.isNotEmpty()) {
+                    val timeMs = (presentationTimeUs / 1000L).coerceAtLeast(0L)
+                    dynamicTracks.forEachIndexed { index, track ->
+                        setRegionUniform(index, interpolateBounds(track, timeMs))
+                    }
+                }
                 program.setSamplerTexIdUniform("uTexSampler", inputTexId, 0)
                 program.bindAttributesAndUniforms()
                 GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
@@ -92,6 +102,38 @@ class PixelateRegionEffect(
             } catch (error: GlUtil.GlException) {
                 throw VideoFrameProcessingException(error, presentationTimeUs)
             }
+        }
+
+        private fun setRegionUniform(index: Int, rect: RectF) {
+            program.setFloatsUniform(
+                "uRegion$index",
+                floatArrayOf(
+                    rect.left.coerceIn(0f, 1f),
+                    rect.top.coerceIn(0f, 1f),
+                    rect.right.coerceIn(0f, 1f),
+                    rect.bottom.coerceIn(0f, 1f)
+                )
+            )
+        }
+
+        private fun interpolateBounds(track: LocalTextScanner.Candidate, timeMs: Long): RectF {
+            val observations = track.observations
+            if (observations.isEmpty()) return RectF(track.bounds)
+            if (timeMs <= observations.first().timeMs) return RectF(observations.first().bounds)
+            if (timeMs >= observations.last().timeMs) return RectF(observations.last().bounds)
+            val nextIndex = observations.indexOfFirst { it.timeMs >= timeMs }
+            if (nextIndex <= 0) return RectF(track.bounds)
+            val before = observations[nextIndex - 1]
+            val after = observations[nextIndex]
+            val span = (after.timeMs - before.timeMs).coerceAtLeast(1L).toFloat()
+            val fraction = ((timeMs - before.timeMs).toFloat() / span).coerceIn(0f, 1f)
+            fun mix(a: Float, b: Float) = a + (b - a) * fraction
+            return RectF(
+                mix(before.bounds.left, after.bounds.left),
+                mix(before.bounds.top, after.bounds.top),
+                mix(before.bounds.right, after.bounds.right),
+                mix(before.bounds.bottom, after.bounds.bottom)
+            )
         }
 
         override fun release() {

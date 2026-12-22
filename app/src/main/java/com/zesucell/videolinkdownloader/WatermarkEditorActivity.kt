@@ -7,6 +7,7 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.net.Uri
 import android.os.Bundle
+import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -80,7 +81,20 @@ class WatermarkEditorActivity : Activity() {
         controller.setAnchorView(preview)
         video.setMediaController(controller)
         video.setVideoURI(uri)
-        video.setOnPreparedListener {
+        video.setOnPreparedListener { player ->
+            val videoWidth = player.videoWidth
+            val videoHeight = player.videoHeight
+            if (videoWidth > 0 && videoHeight > 0) {
+                val metrics = resources.displayMetrics
+                val availableWidth = metrics.widthPixels - (36 * metrics.density).toInt()
+                val availableHeight = (metrics.heightPixels * 0.38f).toInt()
+                val aspect = videoWidth.toFloat() / videoHeight.toFloat()
+                val previewWidth = minOf(availableWidth, (availableHeight * aspect).toInt())
+                val previewHeight = (previewWidth / aspect).toInt()
+                preview.layoutParams = LinearLayout.LayoutParams(
+                    previewWidth, previewHeight
+                ).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = 8; bottomMargin = 8 }
+            }
             video.start()
             info.text = "视频已载入。拖动矩形移动，拖动右下角圆点调整大小。"
         }

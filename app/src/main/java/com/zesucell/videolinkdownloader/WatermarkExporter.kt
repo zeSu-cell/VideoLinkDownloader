@@ -10,6 +10,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
 import androidx.media3.transformer.Effects
+import androidx.media3.effect.Presentation
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.transformer.EditedMediaItem
@@ -34,6 +35,7 @@ object WatermarkExporter {
         mode: Int,
         blockSizePx: Float,
         enhanceLevel: Int,
+        outputHeight: Int,
         callback: Callback
     ) {
         if (regions.isEmpty()) {
@@ -55,7 +57,10 @@ object WatermarkExporter {
         try {
             val immutableRegions = regions.take(12).map { RectF(it) }
             val editedItem = EditedMediaItem.Builder(MediaItem.fromUri(source))
-                .setEffects(Effects(emptyList(), listOf(PixelateRegionEffect(immutableRegions, mode, blockSizePx, enhanceLevel))))
+                .setEffects(Effects(emptyList(), buildList {
+                    add(PixelateRegionEffect(immutableRegions, mode, blockSizePx, enhanceLevel))
+                    if (outputHeight > 0) add(Presentation.createForHeight(outputHeight))
+                }))
                 .build()
             val mainHandler = Handler(Looper.getMainLooper())
             val transformer = Transformer.Builder(appContext)

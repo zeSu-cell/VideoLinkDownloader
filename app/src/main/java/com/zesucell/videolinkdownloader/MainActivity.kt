@@ -157,16 +157,15 @@ class MainActivity : Activity() {
 
     private fun startDirectDownload() {
         val raw = linkInput.text.toString().trim()
-        if (android.os.Build.VERSION.SDK_INT <= 28 &&
+        val uri = try { Uri.parse(raw) } catch (_: Exception) { null }
+        if (uri == null || uri.scheme !in listOf("http", "https") || uri.host.isNullOrBlank()) {
+            linkInput.error = "请输入有效的 http/https 视频直链"
+            return
+        }        if (android.os.Build.VERSION.SDK_INT <= 28 &&
             checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
         ) {
             pendingDownloadUrl = raw
             requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), storagePermissionRequest)
-            return
-        }
-        val uri = try { Uri.parse(raw) } catch (_: Exception) { null }
-        if (uri == null || uri.scheme !in listOf("http", "https") || uri.host.isNullOrBlank()) {
-            linkInput.error = "请输入有效的 http/https 视频直链"
             return
         }
         try {

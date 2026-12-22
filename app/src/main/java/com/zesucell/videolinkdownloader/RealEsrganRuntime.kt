@@ -113,6 +113,8 @@ object RealEsrganRuntime {
                 if (!staging.mkdirs()) throw IllegalStateException("无法创建模型解压目录")
                 ZipInputStream(BufferedInputStream(archive.inputStream())).use { zip ->
                     val buffer = ByteArray(64 * 1024)
+                    var extractedBytes = 0L
+                    val maxExtractedBytes = 1024L * 1024L * 1024L
                     while (true) {
                         val entry = zip.nextEntry ?: break
                         val output = File(staging, entry.name).canonicalFile
@@ -131,6 +133,10 @@ object RealEsrganRuntime {
                             FileOutputStream(output).use { stream ->
                                 var count: Int
                                 while (zip.read(buffer).also { count = it } > 0) {
+                                    extractedBytes += count
+                                    if (extractedBytes > maxExtractedBytes) {
+                                        throw IllegalStateException("AI 模型压缩包解压体积超过 1GB，已停止安装。")
+                                    }
                                     stream.write(buffer, 0, count)
                                 }
                             }

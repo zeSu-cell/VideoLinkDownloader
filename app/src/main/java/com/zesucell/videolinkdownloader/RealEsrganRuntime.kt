@@ -197,23 +197,52 @@ object RealEsrganRuntime {
 
                 checkInstallNotCancelled()
                 executable.setExecutable(true, true)
+                val executableRelativePath = executable.relativeTo(staging).path
+                val modelRelativePath = model.relativeTo(staging).path
                 val finalRoot = File(root, "runtime")
-                finalRoot.deleteRecursively()
-                if (!staging.renameTo(finalRoot)) {
-                    staging.copyRecursively(finalRoot, overwrite = true)
-                    staging.deleteRecursively()
-                }
-                archive.delete()
-                val installedExe = File(finalRoot, executable.relativeTo(staging).path)
-                val installedModel = File(finalRoot, model.relativeTo(staging).path)
-                installedExe.setExecutable(true, true)
+                val backupRoot = File(root, "runtime.previous")
+                backupRoot.deleteRecursively()
+
+                // Keep the previous working engine until the new bundle is fully
+                // installed and validated. The swap is deliberately not cancellable:
+                // cancellation is honored before this short commit section starts.
                 checkInstallNotCancelled()
-                callback.onComplete(InstallResult(installedExe, installedModel))
+                var previousMoved = false
+                try {
+                    if (finalRoot.exists()) {
+                        if (!finalRoot.renameTo(backupRoot)) {
+                            throw IllegalStateException("无法备份现有 AI 模型，已保留原安装。")
+                        }
+                        previousMoved = true
+                    }
+                    if (!staging.renameTo(finalRoot)) {
+                        staging.copyRecursively(finalRoot, overwrite = true)
+                        staging.deleteRecursively()
+                    }
+
+                    val installedExe = File(finalRoot, executableRelativePath)
+                    val installedModel = File(finalRoot, modelRelativePath)
+                    installedExe.setExecutable(true, true)
+                    val hasParam = installedModel.listFiles().orEmpty().any { it.extension == "param" }
+                    val hasWeights = installedModel.listFiles().orEmpty().any { it.extension == "bin" }
+                    if (!installedExe.isFile || !isArm64Elf(installedExe) || !hasParam || !hasWeights) {
+                        throw IllegalStateException("新 AI 模型安装校验失败，正在恢复旧版本。")
+                    }
+                    backupRoot.deleteRecursively()
+                    archive.delete()
+                    callback.onComplete(InstallResult(installedExe, installedModel))
+                } catch (swapError: Exception) {
+                    finalRoot.deleteRecursively()
+                    if (previousMoved && backupRoot.exists() && !backupRoot.renameTo(finalRoot)) {
+                        throw IllegalStateException("新模型安装失败，旧模型恢复失败；备份目录：" + backupRoot.name, swapError)
+                    }
+                    throw swapError
+                }
             } catch (error: Exception) {
                 temporary?.delete()
                 File(root, "$BUNDLE_NAME.part").delete()
                 staging.deleteRecursively()
-                if (installCancelled.get()) File(root, "runtime").deleteRecursively()
+                // Never remove runtime here: it may be the last known-good install.
                 callback.onError(if (installCancelled.get()) "已取消 AI 模型安装。" else error.message ?: "安装 AI 模型失败")
             } finally {
                 activeInstallConnection?.disconnect()

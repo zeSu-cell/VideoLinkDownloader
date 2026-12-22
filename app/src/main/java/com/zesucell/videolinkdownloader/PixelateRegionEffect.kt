@@ -100,7 +100,7 @@ class PixelateRegionEffect(
     }
 
     private companion object {
-        const val MAX_REGIONS = 8
+        const val MAX_REGIONS = 12
         const val VERTEX_SHADER_PATH = "shaders/vertex_shader_transformation_es2.glsl"
         const val FRAGMENT_SHADER_PATH = "shaders/fragment_shader_region_retouch_es2.glsl"
     }

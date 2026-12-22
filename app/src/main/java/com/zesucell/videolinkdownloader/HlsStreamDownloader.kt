@@ -49,6 +49,7 @@ object HlsStreamDownloader {
 
         require(playlist.startsWith("#EXTM3U")) { "返回内容不是有效的 HLS 播放列表" }
         require(playlist.contains("#EXT-X-ENDLIST")) { "检测到直播流；当前版本先支持已结束的点播视频" }
+        require(!playlist.contains("#EXT-X-BYTERANGE")) { "该播放列表使用字节范围分段，当前版本暂不支持" }
         val keyLine = playlist.lines().firstOrNull { it.trim().startsWith("#EXT-X-KEY") }
         if (keyLine != null && !keyLine.contains("METHOD=NONE")) {
             error("该视频流带有加密或 DRM 保护，当前版本不会尝试绕过")
@@ -78,14 +79,14 @@ object HlsStreamDownloader {
             }
         }
         val resolver = context.contentResolver
-        val collection = MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        val collection = MediaStore.Video.Media.EXTERNAL_CONTENT_URI
         val outputUri = resolver.insert(collection, values) ?: error("无法在 Movies/VideoStudio 创建文件")
         try {
             resolver.openOutputStream(outputUri, "w")!!.use { raw ->
                 BufferedOutputStream(raw).use { output ->
-                    if (initUri != null) copyUrl(initUri, headers, output)
+                    if (initUri != null) copyUrl(initUri, headers, URL(manifestUrl).host, output)
                     segments.forEachIndexed { index, segment ->
-                        copyUrl(segment, headers, output)
+                        copyUrl(segment, headers, URL(manifestUrl).host, output)
                         onProgress(index + 1, segments.size)
                     }
                     output.flush()
@@ -113,8 +114,9 @@ object HlsStreamDownloader {
         }
     }
 
-    private fun copyUrl(url: String, headers: Map<String, String>, output: BufferedOutputStream) {
-        val connection = open(url, headers)
+    private fun copyUrl(url: String, headers: Map<String, String>, cookieHost: String, output: BufferedOutputStream) {
+        val safeHeaders = if (URL(url).host.equals(cookieHost, true)) headers else headers.filterKeys { !it.equals("Cookie", true) }
+        val connection = open(url, safeHeaders)
         try {
             require(connection.responseCode in 200..299) { "媒体分段下载失败：HTTP ${connection.responseCode}" }
             BufferedInputStream(connection.inputStream).use { input ->

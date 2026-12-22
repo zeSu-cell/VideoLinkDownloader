@@ -140,8 +140,7 @@ class MainActivity : Activity() {
         statusText = text("准备就绪。视频默认在本地处理；联网增强前会单独征求确认。", 12f, muted)
         statusText.setPadding(dp(2), dp(12), dp(2), dp(8))
         root.addView(statusText, params())
-        root.addView(navBar("home"), params().apply { topMargin = dp(16) })
-        setContentView(scroll)
+        setPage(scroll, "home")
     }
 
     private fun space(height: Int): View = View(this).apply { layoutParams = params(height = height) }
@@ -261,8 +260,7 @@ class MainActivity : Activity() {
             params().apply { bottomMargin = dp(10) })
         root.addView(text("下载的视频默认保存在 Movies/VideoStudio；B站音频保存在 Music/BiliAudioExtractor。", 12f, muted)
             .apply { setPadding(0, dp(18), 0, dp(10)) }, params())
-        root.addView(navBar("files"), params())
-        setContentView(root)
+        setPage(root, "files")
     }
 
     private fun pickLocal(mime: String) {
@@ -279,17 +277,54 @@ class MainActivity : Activity() {
         setBackgroundColor(bg)
     }
 
-    private fun navBar(active: String): LinearLayout = LinearLayout(this).apply {
-        orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.CENTER
-        val entries = listOf("首页" to "home", "任务" to "tasks", "文件" to "files")
-        entries.forEach { (label, key) ->
-            addView(Button(this@MainActivity).apply {
-                text = label
-                isAllCaps = false
-                textSize = 13f
-                setTextColor(if (active == key) Color.WHITE else muted)
-                background = rounded(if (active == key) Color.rgb(70, 66, 145) else panel, 12)
+    /**
+     * Shared page frame: scrollable content above a persistent bottom navigation.
+     * The navigation uses translucent layered surfaces and fine highlights to evoke frosted glass.
+     */
+    private fun setPage(content: View, active: String) {
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(bg)
+        }
+        val scroll = if (content is ScrollView) content else ScrollView(this).apply {
+            isFillViewport = true
+            setClipToPadding(false)
+            addView(content)
+        }
+        page.addView(scroll, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+        ))
+
+        val glass = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(dp(10), dp(9), dp(10), dp(9))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.argb(226, 40, 48, 83), Color.argb(242, 13, 19, 43))
+            ).apply {
+                cornerRadius = dp(22).toFloat()
+                setStroke(dp(1), Color.argb(105, 190, 198, 255))
+            }
+            elevation = dp(12).toFloat()
+        }
+        val entries = listOf("⌂" to ("首页" to "home"), "⇩" to ("任务" to "tasks"), "▣" to ("文件" to "files"))
+        entries.forEach { (symbol, pair) ->
+            val (label, key) = pair
+            val selected = active == key
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(0, dp(5), 0, dp(5))
+                background = if (selected) GradientDrawable(
+                    GradientDrawable.Orientation.LEFT_RIGHT,
+                    intArrayOf(Color.argb(185, 76, 91, 194), Color.argb(185, 133, 73, 190))
+                ).apply {
+                    cornerRadius = dp(15).toFloat()
+                    setStroke(dp(1), Color.argb(120, 210, 218, 255))
+                } else rounded(Color.TRANSPARENT, 15)
+                isClickable = true
+                isFocusable = true
                 setOnClickListener {
                     when (key) {
                         "home" -> showHome()
@@ -297,11 +332,20 @@ class MainActivity : Activity() {
                         else -> openLocalFiles()
                     }
                 }
-            }, LinearLayout.LayoutParams(0, dp(46), 1f).apply {
+            }
+            item.addView(text(symbol, 19f, if (selected) Color.WHITE else Color.rgb(173, 184, 220), true), params())
+            item.addView(text(label, 11f, if (selected) Color.WHITE else muted, selected), params())
+            glass.addView(item, LinearLayout.LayoutParams(0, dp(52), 1f).apply {
                 marginStart = dp(4)
                 marginEnd = dp(4)
             })
         }
+        page.addView(glass, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply {
+            setMargins(dp(16), dp(7), dp(16), dp(12))
+        })
+        setContentView(page)
     }
 
     private fun showTasks() {
@@ -392,8 +436,7 @@ class MainActivity : Activity() {
             .apply { setPadding(0, dp(20), 0, dp(20)) }, params())
         root.addView(actionButton("刷新任务").apply { setOnClickListener { showTasks() } },
             params().apply { topMargin = dp(10) })
-        root.addView(navBar("tasks"), params().apply { topMargin = dp(20) })
-        setContentView(root)
+        setPage(root, "tasks")
     }
 
     @Deprecated("Deprecated in Android API")

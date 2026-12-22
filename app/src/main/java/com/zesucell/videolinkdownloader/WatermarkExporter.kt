@@ -65,11 +65,12 @@ object WatermarkExporter {
                     exportResult: ExportResult
                 ) {
                     try {
-                        activeTransformer = null
                         val savedUri = publishOutput(context, tempOutput)
                         tempOutput.delete()
+                        activeTransformer = null
                         mainHandler.post { callback.onCompleted(savedUri) }
                     } catch (error: Exception) {
+                        activeTransformer = null
                         tempOutput.delete()
                         mainHandler.post {
                             callback.onError(error.message ?: "保存处理后的视频失败。")

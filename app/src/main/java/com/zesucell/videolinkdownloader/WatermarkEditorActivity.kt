@@ -1,6 +1,7 @@
 package com.zesucell.videolinkdownloader
 
 import android.app.Activity
+import android.content.Intent
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -216,8 +217,8 @@ class WatermarkEditorActivity : Activity() {
                     override fun onCompleted(output: Uri) {
                         progress.dismiss()
                         info.text = "MI-GAN 当前帧 AI 修复完成，已保存到 Pictures/VideoStudio。注意：这是单帧图片，不是整段视频。"
-                        Toast.makeText(this@WatermarkEditorActivity,
-                            "MI-GAN AI 修复图片已保存，请检查修复边缘和背景细节。", Toast.LENGTH_LONG).show()
+                        showOutputActions(output, "image/jpeg", "AI 修复完成",
+                            "已保存修复图片。请检查修复边缘、纹理和背景细节。当前结果是单帧图片。")
                     }
                     override fun onError(message: String) {
                         progress.dismiss()
@@ -363,7 +364,8 @@ class WatermarkEditorActivity : Activity() {
                     override fun onCompleted(uri: Uri, backend: String) {
                         progress.dismiss()
                         info.text = "当前画面 AI 超分完成（$backend），已保存到图片目录。"
-                        Toast.makeText(this@WatermarkEditorActivity, "AI 增强图片已保存。", Toast.LENGTH_LONG).show()
+                        showOutputActions(uri, "image/jpeg", "AI 超分完成",
+                            "处理引擎：$backend。已保存当前画面增强图片，原视频没有被修改。")
                     }
                     override fun onError(message: String) {
                         progress.dismiss()
@@ -467,6 +469,35 @@ class WatermarkEditorActivity : Activity() {
                 }
             }
         })
+    }
+
+    private fun showOutputActions(uri: Uri, mimeType: String, title: String, message: String) {
+        android.app.AlertDialog.Builder(this)
+            .setTitle(title)
+            .setMessage(message)
+            .setPositiveButton("立即查看") { _, _ ->
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW).apply {
+                        setDataAndType(uri, mimeType)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    })
+                } catch (_: Exception) {
+                    Toast.makeText(this, "手机没有可打开此文件的应用。", Toast.LENGTH_LONG).show()
+                }
+            }
+            .setNeutralButton("分享") { _, _ ->
+                try {
+                    startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+                        type = mimeType
+                        putExtra(Intent.EXTRA_STREAM, uri)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }, "分享处理结果"))
+                } catch (_: Exception) {
+                    Toast.makeText(this, "暂时无法分享此文件。", Toast.LENGTH_LONG).show()
+                }
+            }
+            .setNegativeButton("稍后", null)
+            .show()
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()

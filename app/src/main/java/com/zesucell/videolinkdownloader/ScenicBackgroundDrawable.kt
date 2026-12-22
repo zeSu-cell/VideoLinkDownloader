@@ -5,8 +5,6 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
-import android.graphics.Path
-import android.graphics.RadialGradient
 import android.graphics.Shader
 import android.graphics.drawable.Drawable
 
@@ -15,15 +13,12 @@ import android.graphics.drawable.Drawable
  * Drawn locally so the home screen has no network dependency or large bitmap asset.
  */
 class ScenicBackgroundDrawable(context: Context) : Drawable() {
-    private val density = context.resources.displayMetrics.density
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val sky = Path()
-    private val farRidge = Path()
-    private val midRidge = Path()
-    private val nearRidge = Path()
-    private val shore = Path()
-
-    private val scenic = android.graphics.BitmapFactory.decodeResource(context.resources, R.drawable.home_scenic)
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
+    private val scenic = android.graphics.BitmapFactory.decodeResource(
+        context.resources,
+        R.drawable.home_scenic,
+        android.graphics.BitmapFactory.Options().apply { inScaled = false; inPreferredConfig = android.graphics.Bitmap.Config.ARGB_8888 }
+    )
     override fun draw(canvas: Canvas) {
         val b = bounds
         if (b.width() <= 0 || b.height() <= 0) return
@@ -31,6 +26,7 @@ class ScenicBackgroundDrawable(context: Context) : Drawable() {
         val h = b.height().toFloat()
         val heroBottom = h * 0.285f
         paint.isFilterBitmap = true
+        paint.isDither = true
         paint.shader = null
         paint.color = Color.WHITE
         canvas.drawRect(b, paint)
@@ -55,9 +51,6 @@ class ScenicBackgroundDrawable(context: Context) : Drawable() {
             null, Shader.TileMode.CLAMP)
         canvas.drawRect(0f, heroBottom, w, h, paint)
         paint.shader = null
-        // Soft white veil under the content keeps glass panels legible like the reference.
-        paint.color = Color.argb(22, 255, 255, 255)
-        canvas.drawRect(0f, heroBottom, w, h, paint)
     }
 
     private fun fill(canvas: Canvas, path: Path, colors: IntArray) {

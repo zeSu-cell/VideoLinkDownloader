@@ -161,9 +161,8 @@ class WatermarkEditorActivity : Activity() {
                     override fun onCompleted(output: Uri, detectedCount: Int) {
                         progress.dismiss()
                         info.text = "自动处理完成：识别并处理了 $detectedCount 个疑似固定文字水印，结果已保存到 Movies/VideoStudio。"
-                        Toast.makeText(this@WatermarkEditorActivity,
-                            "自动去水印完成。请检查结果，确认没有误删字幕或画面内容。",
-                            Toast.LENGTH_LONG).show()
+                        showOutputActions(output, "video/mp4", "自动处理完成",
+                            "已处理 $detectedCount 个疑似固定文字水印，并按当前增强强度和输出尺寸设置导出。请检查字幕和画面内容。")
                     }
                     override fun onError(message: String) {
                         progress.dismiss()
@@ -327,7 +326,8 @@ class WatermarkEditorActivity : Activity() {
                 override fun onCompleted(output: Uri) {
                     progress.dismiss()
                     info.text = "整段视频画质增强完成，已保存到 Movies/VideoStudio。原视频保持不变。"
-                    Toast.makeText(this@WatermarkEditorActivity, "视频增强完成，已保存新视频。", Toast.LENGTH_LONG).show()
+                    showOutputActions(output, "video/mp4", "视频增强完成",
+                        "整段视频已完成本地画面增强，原视频保持不变。")
                 }
                 override fun onError(message: String) {
                     progress.dismiss()
@@ -388,11 +388,8 @@ class WatermarkEditorActivity : Activity() {
                 object : WatermarkExporter.Callback {
                     override fun onCompleted(output: Uri) {
                         info.text = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) "整段视频处理完成：区域遮挡处理与所选画质增强已合并导出，保存到 Movies/VideoStudio。请检查结果。" else "整段视频处理完成：区域遮挡处理与所选画质增强已合并导出到应用专属 Movies 文件夹。请检查结果。"
-                        Toast.makeText(
-                            this@WatermarkEditorActivity,
-                            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) "处理完成，视频已保存到 Movies/VideoStudio。" else "处理完成，视频已保存到应用专属 Movies 文件夹。",
-                            Toast.LENGTH_LONG
-                        ).show()
+                        showOutputActions(output, "video/mp4", "视频修复完成",
+                            "整段视频已按所选区域处理水印，并应用当前清晰度增强和输出尺寸设置。原视频保持不变。")
                     }
 
                     override fun onError(message: String) {

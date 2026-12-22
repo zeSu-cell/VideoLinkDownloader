@@ -191,6 +191,50 @@ class WatermarkEditorActivity : Activity() {
         }, weightParams())
         root.addView(editRow)
 
+        root.addView(toolButton("AI 智能修复当前帧（LaMa）") {
+            val region = overlay.snapshot().firstOrNull()
+            if (region == null) {
+                info.text = "请先点击“自动扫描”，识别水印区域后再进行 AI 修复。"
+                return@toolButton
+            }
+            video.pause()
+            val progress = android.app.ProgressDialog(this).apply {
+                setTitle("本地 AI 修复")
+                setMessage("正在准备 LaMa 模型…首次使用需下载约 200MB 模型。")
+                setCancelable(false)
+                show()
+            }
+            VideoFrameLaMaRepair.repair(this, uri, video.currentPosition.toLong(), region,
+                object : VideoFrameLaMaRepair.Callback {
+                    override fun onProgress(message: String) {
+                        runOnUiThread {
+                            if (!isFinishing) progress.setMessage(message)
+                            info.text = message
+                        }
+                    }
+                    override fun onCompleted(output: Uri) {
+                        progress.dismiss()
+                        info.text = "当前帧 AI 修复完成，已保存到 Pictures/VideoStudio。注意：这是单帧图片，不是整段视频。"
+                        Toast.makeText(this@WatermarkEditorActivity,
+                            "AI 修复图片已保存。", Toast.LENGTH_LONG).show()
+                    }
+                    override fun onError(message: String) {
+                        progress.dismiss()
+                        info.text = "AI 修复失败：$message"
+                        Toast.makeText(this@WatermarkEditorActivity, message, Toast.LENGTH_LONG).show()
+                    }
+                })
+        }.apply { background = GlassUi.button(this@WatermarkEditorActivity) },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 48).apply {
+                topMargin = 8
+            })
+        root.addView(TextView(this).apply {
+            text = "使用本地 LaMa 神经网络修复当前播放帧的识别区域。首次使用需联网下载模型；后续推理在手机本地完成。此入口用于单帧效果验证，完整视频级时序修复仍在集成中。"
+            textSize = 11f
+            setTextColor(Color.LTGRAY)
+            setPadding(0, 5, 0, 8)
+        })
+
         val effectButton = toolButton("效果：像素马赛克") {
             info.text = "点击切换局部马赛克或局部模糊。"
         }

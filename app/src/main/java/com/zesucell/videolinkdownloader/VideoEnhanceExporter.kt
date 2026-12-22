@@ -68,6 +68,7 @@ object VideoEnhanceExporter {
             val transformer = Transformer.Builder(app).addListener(object : Transformer.Listener {
                 override fun onCompleted(composition: androidx.media3.transformer.Composition, exportResult: ExportResult) {
                     stopProgressPolling()
+                    main.post { callback.onProgress(-1) }
                     publishExecutor.execute {
                         try {
                             val saved = publish(app, output)

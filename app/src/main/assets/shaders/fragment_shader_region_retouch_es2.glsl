@@ -1,10 +1,21 @@
 #version 100
-// Local pixelation and 3x3 Gaussian-like blur for selected normalized regions.
+// Local pixelation and weighted 3x3 blur for selected normalized regions.
 // Licensed under the Apache License, Version 2.0.
 precision mediump float;
 uniform sampler2D uTexSampler;
 uniform vec2 uFrameSize;
-uniform vec4 uRegions[12]; // left, top, right, bottom; top-left origin
+uniform vec4 uRegion0;
+uniform vec4 uRegion1;
+uniform vec4 uRegion2;
+uniform vec4 uRegion3;
+uniform vec4 uRegion4;
+uniform vec4 uRegion5;
+uniform vec4 uRegion6;
+uniform vec4 uRegion7;
+uniform vec4 uRegion8;
+uniform vec4 uRegion9;
+uniform vec4 uRegion10;
+uniform vec4 uRegion11;
 uniform int uRegionCount;
 uniform int uMode; // 0 = pixelate, 1 = blur
 uniform float uBlockSizePx;
@@ -25,24 +36,35 @@ vec4 blurAt(vec2 uv) {
   return sum / 16.0;
 }
 
+vec4 applyRegion(vec4 originalColor, vec4 r, vec2 uv) {
+  vec2 minUv = vec2(r.x, 1.0 - r.w);
+  vec2 maxUv = vec2(r.z, 1.0 - r.y);
+  if (uv.x >= minUv.x && uv.x <= maxUv.x &&
+      uv.y >= minUv.y && uv.y <= maxUv.y) {
+    if (uMode == 0) {
+      vec2 pixel = floor(uv * uFrameSize / uBlockSizePx) * uBlockSizePx;
+      vec2 snappedUv = (pixel + vec2(uBlockSizePx * 0.5)) / uFrameSize;
+      return texture2D(uTexSampler, clamp(snappedUv, vec2(0.0), vec2(1.0)));
+    }
+    return blurAt(uv);
+  }
+  return originalColor;
+}
+
 void main() {
   vec2 uv = vTexSamplingCoord;
   vec4 color = texture2D(uTexSampler, uv);
-  for (int i = 0; i < 12; i++) {
-    if (i >= uRegionCount) break;
-    vec4 r = uRegions[i];
-    vec2 minUv = vec2(r.x, 1.0 - r.w);
-    vec2 maxUv = vec2(r.z, 1.0 - r.y);
-    if (uv.x >= minUv.x && uv.x <= maxUv.x &&
-        uv.y >= minUv.y && uv.y <= maxUv.y) {
-      if (uMode == 0) {
-        vec2 pixel = floor(uv * uFrameSize / uBlockSizePx) * uBlockSizePx;
-        vec2 snappedUv = (pixel + vec2(uBlockSizePx * 0.5)) / uFrameSize;
-        color = texture2D(uTexSampler, clamp(snappedUv, vec2(0.0), vec2(1.0)));
-      } else {
-        color = blurAt(uv);
-      }
-    }
-  }
+  if (uRegionCount > 0) color = applyRegion(color, uRegion0, uv);
+  if (uRegionCount > 1) color = applyRegion(color, uRegion1, uv);
+  if (uRegionCount > 2) color = applyRegion(color, uRegion2, uv);
+  if (uRegionCount > 3) color = applyRegion(color, uRegion3, uv);
+  if (uRegionCount > 4) color = applyRegion(color, uRegion4, uv);
+  if (uRegionCount > 5) color = applyRegion(color, uRegion5, uv);
+  if (uRegionCount > 6) color = applyRegion(color, uRegion6, uv);
+  if (uRegionCount > 7) color = applyRegion(color, uRegion7, uv);
+  if (uRegionCount > 8) color = applyRegion(color, uRegion8, uv);
+  if (uRegionCount > 9) color = applyRegion(color, uRegion9, uv);
+  if (uRegionCount > 10) color = applyRegion(color, uRegion10, uv);
+  if (uRegionCount > 11) color = applyRegion(color, uRegion11, uv);
   gl_FragColor = color;
 }

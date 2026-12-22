@@ -156,13 +156,18 @@ class BrowserExtractActivity : Activity() {
                 val array = JSONArray(json)
                 val found = (0 until array.length()).mapNotNull { array.optString(it) }
                     .filter { it.startsWith("https://") || it.startsWith("http://") }
-                    .filterNot { it.contains(".m3u8", true) || it.startsWith("blob:") || it.startsWith("data:") }
+                    .filter { isProgressiveVideoUrl(it) }
+                    .distinct()
                     .sortedByDescending {
-                        if (it.contains(".mp4", true) || it.contains("mime_type=video", true) ||
-                            it.contains("tos-cn-ve", true) || it.contains("playwm", true)) 1 else 0
+                        when {
+                            Uri.parse(it).lastPathSegment.orEmpty().substringBefore('?')
+                                .endsWith(".mp4", true) -> 3
+                            it.contains("mime_type=video", true) -> 2
+                            it.contains("playwm", true) || it.contains("tos-cn-ve", true) -> 1
+                            else -> 0
+                        }
                     }
-                    .firstOrNull { it.contains(".mp4", true) || it.contains("mime_type=video", true) ||
-                        it.contains("tos-cn-ve", true) || it.contains("playwm", true) } ?: return
+                    .firstOrNull() ?: return
                 runOnUiThread {
                     selectedMediaUrl = found
                     downloadButton.isEnabled = true
@@ -170,6 +175,22 @@ class BrowserExtractActivity : Activity() {
                 }
             } catch (_: Exception) { }
         }
+    }
+
+    /**
+     * Only offer progressive video files to DownloadManager. HLS manifests and their
+     * individual transport-stream/fMP4 segments must not be mislabeled as complete MP4s.
+     */
+    private fun isProgressiveVideoUrl(value: String): Boolean {
+        val uri = runCatching { Uri.parse(value) }.getOrNull() ?: return false
+        val path = uri.lastPathSegment.orEmpty().lowercase()
+        if (path.endsWith(".m3u8") || path.endsWith(".mpd") ||
+            path.endsWith(".ts") || path.endsWith(".m4s") ||
+            path.endsWith(".m4a") || path.endsWith(".aac")) return false
+        return path.endsWith(".mp4") ||
+            value.contains("mime_type=video", true) ||
+            value.contains("playwm", true) ||
+            value.contains("tos-cn-ve", true)
     }
 
     private fun downloadSelected() {

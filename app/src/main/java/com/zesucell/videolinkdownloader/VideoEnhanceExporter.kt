@@ -113,6 +113,9 @@ object VideoEnhanceExporter {
     }
 
     private fun publish(context: Context, source: File): Uri {
+        if (!source.isFile || source.length() <= 0L) {
+            throw IllegalStateException("增强视频文件为空或不存在，未保存到相册。")
+        }
         val name = "VideoStudio_enhanced_" + System.currentTimeMillis() + ".mp4"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val values = ContentValues().apply {

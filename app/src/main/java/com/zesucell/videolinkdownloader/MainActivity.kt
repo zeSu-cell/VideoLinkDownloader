@@ -63,7 +63,7 @@ class MainActivity : Activity() {
         LinearLayout.LayoutParams(width, height)
 
     private fun showHome() {
-        val scroll = ScrollView(this).apply { background = GlassUi.page(this); isFillViewport = true }
+        val scroll = ScrollView(this).apply { background = GlassUi.page(this@MainActivity); isFillViewport = true }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(22), dp(28), dp(22), dp(28))
@@ -150,7 +150,7 @@ class MainActivity : Activity() {
         isAllCaps = false
         textSize = 15f
         setTextColor(Color.WHITE)
-        background = GlassUi.button(this)
+        background = GlassUi.button(this@MainActivity)
         elevation = dp(4).toFloat()
     }
 
@@ -272,7 +272,7 @@ class MainActivity : Activity() {
     private fun pageRoot(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(22), dp(30), dp(22), dp(22))
-        background = GlassUi.page(this)
+        background = GlassUi.page(this@MainActivity)
     }
 
     /**
@@ -282,7 +282,7 @@ class MainActivity : Activity() {
     private fun setPage(content: View, active: String) {
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = GlassUi.page(this)
+            background = GlassUi.page(this@MainActivity)
         }
         val scroll = if (content is ScrollView) content else ScrollView(this).apply {
             isFillViewport = true

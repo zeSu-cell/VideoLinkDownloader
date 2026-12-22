@@ -19,10 +19,12 @@ import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.Transformer
 import androidx.media3.transformer.ProgressHolder
 import java.io.File
+import java.util.concurrent.Executors
 
 @OptIn(UnstableApi::class)
 object WatermarkExporter {
     @Volatile private var activeTransformer: Transformer? = null
+    private val publishExecutor = Executors.newSingleThreadExecutor()
     @Volatile private var cancelRequested = false
     private val progressHandler = Handler(Looper.getMainLooper())
     private var progressRunnable: Runnable? = null
@@ -86,15 +88,16 @@ object WatermarkExporter {
                         composition: androidx.media3.transformer.Composition,
                         exportResult: ExportResult
                     ) {
-                        try {
-                            val savedUri = publishOutput(appContext, tempOutput)
-                            tempOutput.delete()
-                            stopProgress()
-                            mainHandler.post { callback.onProgress(100); callback.onCompleted(savedUri) }
-                        } catch (error: Exception) {
-                            stopProgress()
-                            tempOutput.delete()
-                            mainHandler.post { callback.onError(error.message ?: "保存处理后的视频失败。") }
+                        stopProgress()
+                        publishExecutor.execute {
+                            try {
+                                val savedUri = publishOutput(appContext, tempOutput)
+                                tempOutput.delete()
+                                mainHandler.post { callback.onProgress(100); callback.onCompleted(savedUri) }
+                            } catch (error: Exception) {
+                                tempOutput.delete()
+                                mainHandler.post { callback.onError(error.message ?: "保存处理后的视频失败。") }
+                            }
                         }
                     }
 

@@ -191,21 +191,21 @@ class WatermarkEditorActivity : Activity() {
         }, weightParams())
         root.addView(editRow)
 
-        root.addView(toolButton("AI 智能修复当前帧（LaMa）") {
+        root.addView(toolButton("AI 智能修复当前帧（MI-GAN）") {
             val region = overlay.snapshot().firstOrNull()
             if (region == null) {
-                info.text = "请先点击“自动扫描”，识别水印区域后再进行 AI 修复。"
+                info.text = "请先点击“自动扫描”或手动添加区域，再进行 AI 修复。"
                 return@toolButton
             }
             video.pause()
             val progress = android.app.ProgressDialog(this).apply {
-                setTitle("本地 AI 修复")
-                setMessage("正在准备 LaMa 模型…首次使用需下载约 200MB 模型。")
+                setTitle("本地 MI-GAN AI 修复")
+                setMessage("正在准备 MI-GAN 模型…首次使用需下载并校验约 28MB 模型。")
                 setCancelable(false)
                 show()
             }
-            VideoFrameLaMaRepair.repair(this, uri, video.currentPosition.toLong(), region,
-                object : VideoFrameLaMaRepair.Callback {
+            VideoFrameMiGanRepair.repair(this, uri, video.currentPosition.toLong(), region,
+                object : VideoFrameMiGanRepair.Callback {
                     override fun onProgress(message: String) {
                         runOnUiThread {
                             if (!isFinishing) progress.setMessage(message)
@@ -214,13 +214,13 @@ class WatermarkEditorActivity : Activity() {
                     }
                     override fun onCompleted(output: Uri) {
                         progress.dismiss()
-                        info.text = "当前帧 AI 修复完成，已保存到 Pictures/VideoStudio。注意：这是单帧图片，不是整段视频。"
+                        info.text = "MI-GAN 当前帧 AI 修复完成，已保存到 Pictures/VideoStudio。注意：这是单帧图片，不是整段视频。"
                         Toast.makeText(this@WatermarkEditorActivity,
-                            "AI 修复图片已保存。", Toast.LENGTH_LONG).show()
+                            "MI-GAN AI 修复图片已保存，请检查修复边缘和背景细节。", Toast.LENGTH_LONG).show()
                     }
                     override fun onError(message: String) {
                         progress.dismiss()
-                        info.text = "AI 修复失败：$message"
+                        info.text = "MI-GAN AI 修复失败：$message"
                         Toast.makeText(this@WatermarkEditorActivity, message, Toast.LENGTH_LONG).show()
                     }
                 })
@@ -229,7 +229,7 @@ class WatermarkEditorActivity : Activity() {
                 topMargin = 8
             })
         root.addView(TextView(this).apply {
-            text = "使用本地 LaMa 神经网络修复当前播放帧的识别区域。首次使用需联网下载模型；后续推理在手机本地完成。此入口用于单帧效果验证，完整视频级时序修复仍在集成中。"
+            text = "使用免费开源 MI-GAN ONNX 模型在手机本地修复当前播放帧。首次联网下载约 28MB 模型并校验文件；之后可离线推理。当前入口用于单帧效果验证，整段视频连续 AI 修复仍需后续集成。"
             textSize = 11f
             setTextColor(Color.rgb(105, 117, 138))
             setPadding(0, 5, 0, 8)

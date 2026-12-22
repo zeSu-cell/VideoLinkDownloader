@@ -49,7 +49,20 @@ object ShareLinkResolver {
             if (!type.contains("html", true) && !type.contains("text", true)) {
                 throw IllegalStateException("链接返回的不是网页或视频文件，已阻止错误下载")
             }
-            html = pageConnection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText().take(8 * 1024 * 1024) }
+            // Bound the response while reading; readText().take(...) still downloads the
+            // entire page before truncating and can allocate excessive memory on large pages.
+            html = pageConnection.inputStream.use { input ->
+                val output = java.io.ByteArrayOutputStream()
+                val buffer = ByteArray(16 * 1024)
+                var remaining = MAX_HTML_BYTES
+                while (remaining > 0) {
+                    val count = input.read(buffer, 0, minOf(buffer.size, remaining))
+                    if (count < 0) break
+                    output.write(buffer, 0, count)
+                    remaining -= count
+                }
+                output.toString(Charsets.UTF_8.name())
+            }
         } finally {
             pageConnection.disconnect()
         }
@@ -64,11 +77,27 @@ object ShareLinkResolver {
             .findAll(html).map { it.groupValues[1] }
         for (body in scriptBodies) {
             val jsonText = body.trim()
-            if (jsonText.startsWith("{") || jsonText.startsWith("[")) {
-                try {
-                    if (jsonText.startsWith("{")) collectMedia(JSONObject(jsonText), candidates)
-                    else collectMedia(JSONArray(jsonText), candidates)
-                } catch (_: Exception) { }
+            // Some sites wrap hydration JSON in assignments such as
+            // "window.__DATA__ = {...};" instead of a bare JSON script.
+            val startObject = jsonText.indexOf('{')
+            val startArray = jsonText.indexOf('[')
+            val start = listOf(startObject, startArray).filter { it >= 0 }.minOrNull() ?: -1
+            if (start >= 0) {
+                val opener = jsonText[start]
+                val closer = if (opener == '{') '}' else ']'
+                val end = jsonText.lastIndexOf(closer)
+                if (end > start) {
+                    val payload = jsonText.substring(start, end + 1)
+                    try {
+                        if (opener == '{') collectMedia(JSONObject(payload), candidates)
+                        else collectMedia(JSONArray(payload), candidates)
+                    } catch (_: Exception) { }
+                }
+            }
+            // Also scan escaped stream URLs from non-JSON bootstrap scripts.
+            Regex("""https?:\\?/\\?/[^\\s"'<>]+""").findAll(jsonText).forEach {
+                val candidate = cleanUrl(it.value)
+                if (looksLikeVideo(candidate)) candidates.add(candidate)
             }
         }
         // Fallback for SSR escaped URL strings. Only accept URLs that look like video streams.
@@ -170,5 +199,6 @@ object ShareLinkResolver {
         }
     }
 
+    private const val MAX_HTML_BYTES = 8 * 1024 * 1024
     private const val USER_AGENT = "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 Chrome/124.0.0.0 Mobile Safari/537.36"
 }

@@ -124,14 +124,39 @@ object LocalTextScanner {
                             ) return@forEach
                             val centerX = (bounds.left + bounds.right) / 2f
                             val centerY = (bounds.top + bounds.bottom) / 2f
-                            val match = candidates.firstOrNull {
-                                val otherX = (it.bounds.left + it.bounds.right) / 2f
-                                val otherY = (it.bounds.top + it.bounds.bottom) / 2f
-                                kotlin.math.hypot(
-                                    (centerX - otherX).toDouble(),
-                                    (centerY - otherY).toDouble()
-                                ) < 0.045
+                            fun normalizedText(value: String): String =
+                                value.lowercase().filterNot { it.isWhitespace() || it.isPunctuation() }
+                            fun overlap(a: RectF, b: RectF): Float {
+                                val left = max(a.left, b.left)
+                                val top = max(a.top, b.top)
+                                val right = min(a.right, b.right)
+                                val bottom = min(a.bottom, b.bottom)
+                                val intersection = (right - left).coerceAtLeast(0f) *
+                                    (bottom - top).coerceAtLeast(0f)
+                                val union = a.width() * a.height() + b.width() * b.height() - intersection
+                                return if (union > 0f) intersection / union else 0f
                             }
+                            val currentText = normalizedText(text)
+                            val match = candidates.mapNotNull { candidate ->
+                                val previous = candidate.observations.lastOrNull()?.bounds ?: candidate.bounds
+                                val previousX = (previous.left + previous.right) / 2f
+                                val previousY = (previous.top + previous.bottom) / 2f
+                                val distance = kotlin.math.hypot(
+                                    (centerX - previousX).toDouble(),
+                                    (centerY - previousY).toDouble()
+                                ).toFloat()
+                                val previousText = normalizedText(candidate.sampleText)
+                                val sameText = currentText.isNotEmpty() &&
+                                    previousText.contains(currentText.take(24))
+                                val iou = overlap(previous, bounds)
+                                val score = when {
+                                    sameText && distance < 0.20f -> distance
+                                    iou >= 0.08f -> 0.25f - iou
+                                    distance < 0.025f -> 0.5f + distance
+                                    else -> null
+                                }
+                                score?.let { candidate to it }
+                            }.minByOrNull { it.second }?.first
                             if (match == null) {
                                 candidates.add(
                                     MutableCandidate(RectF(bounds), 1, sample, text).apply {

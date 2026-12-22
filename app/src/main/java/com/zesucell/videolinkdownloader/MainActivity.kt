@@ -502,6 +502,9 @@ class MainActivity : Activity() {
         )
         val cursor = manager.query(query)
         var count = 0
+        var activeCount = 0
+        var completedCount = 0
+        var failedCount = 0
         cursor?.use {
             while (it.moveToNext()) {
                 count++
@@ -514,6 +517,11 @@ class MainActivity : Activity() {
                 val id = if (idIndex >= 0) it.getLong(idIndex) else -1L
                 val title = if (titleIndex >= 0) it.getString(titleIndex) ?: "下载文件" else "下载文件"
                 val status = if (statusIndex >= 0) it.getInt(statusIndex) else -1
+                when (status) {
+                    DownloadManager.STATUS_PENDING, DownloadManager.STATUS_RUNNING, DownloadManager.STATUS_PAUSED -> activeCount++
+                    DownloadManager.STATUS_SUCCESSFUL -> completedCount++
+                    DownloadManager.STATUS_FAILED -> failedCount++
+                }
                 val reason = if (reasonIndex >= 0) it.getInt(reasonIndex) else 0
                 val done = if (doneIndex >= 0) it.getLong(doneIndex) else 0L
                 val reasonLabel = when {
@@ -635,6 +643,31 @@ class MainActivity : Activity() {
                 root.addView(card, params().apply { bottomMargin = dp(8) })
             }
         }
+        val summary = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            background = GlassUi.surface(this@MainActivity, 18, true)
+            setPadding(dp(10), dp(12), dp(10), dp(12))
+            elevation = dp(3).toFloat()
+        }
+        fun addTaskMetric(value: Int, label: String, tint: Int) {
+            val metric = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+            }
+            metric.addView(text(value.toString(), 21f, tint, true).apply {
+                gravity = Gravity.CENTER
+            }, params())
+            metric.addView(text(label, 11f, muted).apply {
+                gravity = Gravity.CENTER
+                setPadding(0, dp(3), 0, 0)
+            }, params())
+            summary.addView(metric, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        }
+        addTaskMetric(activeCount, "进行中", Color.rgb(45, 139, 211))
+        addTaskMetric(completedCount, "已完成", Color.rgb(37, 157, 112))
+        addTaskMetric(failedCount, "失败", Color.rgb(195, 70, 70))
+        root.addView(summary, params().apply { bottomMargin = dp(14) })
+
         if (count == 0) {
             val emptyState = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL

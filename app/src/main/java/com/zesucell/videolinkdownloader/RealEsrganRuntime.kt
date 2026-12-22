@@ -1,0 +1,222 @@
+package com.zesucell.videolinkdownloader
+
+import android.content.Context
+import android.os.Build
+import java.io.BufferedInputStream
+import java.io.File
+import java.io.FileOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.zip.ZipInputStream
+import kotlin.concurrent.thread
+
+/**
+ * Optional local Real-ESRGAN/NCNN runtime.
+ *
+ * The model bundle is intentionally downloaded on demand rather than bundled in
+ * the APK. This class processes one decoded image/frame; video frame extraction
+ * and remuxing are handled by a separate pipeline.
+ */
+object RealEsrganRuntime {
+    private const val BUNDLE_URL =
+        "https://github.com/tumuyan/RealSR-NCNN-Android/releases/download/1.11.1/assets.zip"
+    private const val BUNDLE_NAME = "realsr-assets-1.11.1.zip"
+
+    data class InstallResult(val executable: File, val modelDirectory: File)
+
+    interface InstallCallback {
+        fun onProgress(percent: Int, downloadedBytes: Long, totalBytes: Long)
+        fun onComplete(result: InstallResult)
+        fun onError(message: String)
+    }
+
+    interface ProcessCallback {
+        fun onComplete(output: File, backend: String)
+        fun onError(message: String)
+    }
+
+    fun isInstalled(context: Context): Boolean = findRuntime(context) != null
+
+    fun install(context: Context, callback: InstallCallback) {
+        val app = context.applicationContext
+        thread(name = "realesrgan-install") {
+            val root = File(app.filesDir, "ai-realesrgan")
+            val archive = File(root, BUNDLE_NAME)
+            val staging = File(root, "staging")
+            try {
+                if (!root.exists() && !root.mkdirs()) {
+                    throw IllegalStateException("无法创建 AI 模型目录")
+                }
+                if (!archive.exists() || archive.length() == 0L) {
+                    val connection = (URL(BUNDLE_URL).openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 20_000
+                        readTimeout = 60_000
+                        instanceFollowRedirects = true
+                        setRequestProperty("User-Agent", "VideoLinkDownloader/1.0")
+                    }
+                    try {
+                        connection.connect()
+                        if (connection.responseCode !in 200..299) {
+                            throw IllegalStateException("模型下载失败：HTTP ${connection.responseCode}")
+                        }
+                        val total = connection.contentLengthLong
+                        val temporary = File(root, "$BUNDLE_NAME.part")
+                        BufferedInputStream(connection.inputStream).use { input ->
+                            FileOutputStream(temporary).use { output ->
+                                val buffer = ByteArray(64 * 1024)
+                                var count: Int
+                                var downloaded = 0L
+                                var lastPercent = -1
+                                while (input.read(buffer).also { count = it } >= 0) {
+                                    if (count == 0) continue
+                                    output.write(buffer, 0, count)
+                                    downloaded += count
+                                    val percent = if (total > 0) {
+                                        ((downloaded * 100) / total).toInt().coerceIn(0, 100)
+                                    } else -1
+                                    if (percent != lastPercent) {
+                                        lastPercent = percent
+                                        callback.onProgress(percent, downloaded, total)
+                                    }
+                                }
+                                output.fd.sync()
+                            }
+                        }
+                        if (temporary.length() < 1024 * 1024) {
+                            temporary.delete()
+                            throw IllegalStateException("下载文件异常，模型包不完整")
+                        }
+                        if (!temporary.renameTo(archive)) {
+                            temporary.copyTo(archive, overwrite = true)
+                            temporary.delete()
+                        }
+                    } finally {
+                        connection.disconnect()
+                    }
+                }
+
+                staging.deleteRecursively()
+                if (!staging.mkdirs()) throw IllegalStateException("无法创建模型解压目录")
+                ZipInputStream(BufferedInputStream(archive.inputStream())).use { zip ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        val entry = zip.nextEntry ?: break
+                        val output = File(staging, entry.name).canonicalFile
+                        val base = staging.canonicalFile
+                        if (output != base && !output.path.startsWith(base.path + File.separator)) {
+                            throw SecurityException("模型包包含非法路径")
+                        }
+                        if (entry.isDirectory) {
+                            if (!output.exists() && !output.mkdirs()) {
+                                throw IllegalStateException("无法创建模型目录")
+                            }
+                        } else {
+                            output.parentFile?.let { if (!it.exists() && !it.mkdirs()) {
+                                throw IllegalStateException("无法创建模型文件目录")
+                            } }
+                            FileOutputStream(output).use { stream ->
+                                var count: Int
+                                while (zip.read(buffer).also { count = it } > 0) {
+                                    stream.write(buffer, 0, count)
+                                }
+                            }
+                        }
+                        zip.closeEntry()
+                    }
+                }
+
+                val executable = staging.walkTopDown().firstOrNull {
+                    it.isFile && it.name == "realsr-ncnn"
+                } ?: throw IllegalStateException("模型包中没有找到 realsr-ncnn 运行程序")
+                val model = staging.walkTopDown().firstOrNull {
+                    it.isDirectory && it.name.startsWith("models-") &&
+                        File(it, "x4.param").exists() && File(it, "x4.bin").exists()
+                } ?: staging.walkTopDown().firstOrNull {
+                    it.isDirectory && it.name.startsWith("models-") &&
+                        it.listFiles()?.any { child -> child.extension == "param" } == true
+                } ?: throw IllegalStateException("模型包中没有找到可用的 Real-ESRGAN 模型")
+
+                executable.setExecutable(true, true)
+                val finalRoot = File(root, "runtime")
+                finalRoot.deleteRecursively()
+                if (!staging.renameTo(finalRoot)) {
+                    staging.copyRecursively(finalRoot, overwrite = true)
+                    staging.deleteRecursively()
+                }
+                archive.delete()
+                val installedExe = File(finalRoot, executable.relativeTo(staging).path)
+                val installedModel = File(finalRoot, model.relativeTo(staging).path)
+                installedExe.setExecutable(true, true)
+                callback.onComplete(InstallResult(installedExe, installedModel))
+            } catch (error: Exception) {
+                staging.deleteRecursively()
+                callback.onError(error.message ?: "安装 AI 模型失败")
+            }
+        }
+    }
+
+    fun upscaleFrame(
+        context: Context,
+        input: File,
+        output: File,
+        scale: Int = 4,
+        callback: ProcessCallback
+    ) {
+        thread(name = "realesrgan-frame") {
+            try {
+                require(input.isFile) { "找不到待处理图片帧" }
+                val runtime = findRuntime(context) ?: throw IllegalStateException("请先下载并安装 AI 模型")
+                output.parentFile?.let { if (!it.exists() && !it.mkdirs()) {
+                    throw IllegalStateException("无法创建输出目录")
+                } }
+                val common = listOf(
+                    runtime.executable.absolutePath,
+                    "-i", input.absolutePath,
+                    "-o", output.absolutePath,
+                    "-s", scale.coerceIn(2, 4).toString(),
+                    "-t", "128",
+                    "-m", runtime.modelDirectory.absolutePath
+                )
+                val gpu = runCatching { runProcess(common + listOf("-g", "0")) }
+                val backend = if (gpu.isSuccess) "Vulkan GPU" else {
+                    runProcess(common + listOf("-g", "-1"))
+                    "CPU fallback"
+                }
+                if (!output.isFile || output.length() == 0L) {
+                    throw IllegalStateException("AI 超分没有生成有效结果")
+                }
+                callback.onComplete(output, backend)
+            } catch (error: Exception) {
+                output.delete()
+                callback.onError(error.message ?: "AI 超分处理失败")
+            }
+        }
+    }
+
+    private data class RuntimeFiles(val executable: File, val modelDirectory: File)
+
+    private fun findRuntime(context: Context): RuntimeFiles? {
+        val root = File(context.applicationContext.filesDir, "ai-realesrgan/runtime")
+        if (!root.isDirectory) return null
+        val executable = root.walkTopDown().firstOrNull {
+            it.isFile && it.name == "realsr-ncnn" && it.canExecute()
+        } ?: return null
+        val model = root.walkTopDown().firstOrNull {
+            it.isDirectory && it.name.startsWith("models-") &&
+                it.listFiles()?.any { child -> child.extension == "param" } == true
+        } ?: return null
+        return RuntimeFiles(executable, model)
+    }
+
+    private fun runProcess(arguments: List<String>) {
+        val process = ProcessBuilder(arguments)
+            .directory(File(arguments.first()).parentFile)
+            .redirectErrorStream(true)
+            .start()
+        val output = process.inputStream.bufferedReader().use { it.readText() }
+        val exit = process.waitFor()
+        if (exit != 0) throw IllegalStateException(
+            output.takeLast(1200).ifBlank { "Real-ESRGAN 运行失败（退出码 $exit）" }
+        )
+    }
+}

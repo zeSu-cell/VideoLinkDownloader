@@ -57,7 +57,7 @@ object ShareLinkResolver {
             pageConnection.disconnect()
         }
 
-        val title = Regex("""<title[^>]*>(.*?)</title>""", RegexOption.IGNORE_CASE or RegexOption.DOT_MATCHES_ALL)
+        val title = Regex("""<title[^>]*>(.*?)</title>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
             .find(html)?.groupValues?.getOrNull(1)?.replace(Regex("<[^>]+>"), "")?.trim()
             ?.replace("&amp;", "&") ?: "已识别分享视频"
 

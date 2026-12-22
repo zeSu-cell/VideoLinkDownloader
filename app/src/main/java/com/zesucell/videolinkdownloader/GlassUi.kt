@@ -15,11 +15,11 @@ object GlassUi {
         val d = context.resources.displayMetrics.density
         return GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
-            if (stronger) intArrayOf(Color.argb(222, 255, 255, 255), Color.argb(194, 246, 249, 255))
-            else intArrayOf(Color.argb(176, 255, 255, 255), Color.argb(132, 248, 250, 255))
+            if (stronger) intArrayOf(Color.argb(232, 255, 255, 255), Color.argb(204, 246, 249, 255))
+            else intArrayOf(Color.argb(190, 255, 255, 255), Color.argb(154, 248, 250, 255))
         ).apply {
             cornerRadius = radius * d
-            setStroke((0.8f * d).toInt().coerceAtLeast(1), Color.argb(170, 255, 255, 255))
+            setStroke((0.8f * d).toInt().coerceAtLeast(1), Color.argb(210, 255, 255, 255))
         }
     }
 
@@ -30,7 +30,7 @@ object GlassUi {
         val d = context.resources.displayMetrics.density
         return GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(Color.argb(224, 255, 255, 255), Color.argb(188, 235, 242, 255))
+            intArrayOf(Color.argb(236, 255, 255, 255), Color.argb(204, 235, 242, 255))
         ).apply {
             cornerRadius = 16 * d
             setStroke((0.8f * d).toInt().coerceAtLeast(1), Color.argb(190, 255, 255, 255))
@@ -41,7 +41,7 @@ object GlassUi {
         val d = context.resources.displayMetrics.density
         return GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(Color.argb(204, 255, 255, 255), Color.argb(160, 248, 250, 255))
+            intArrayOf(Color.argb(220, 255, 255, 255), Color.argb(180, 248, 250, 255))
         ).apply {
             cornerRadius = 15 * d
             setStroke((0.8f * d).toInt().coerceAtLeast(1), Color.argb(150, 185, 198, 220))

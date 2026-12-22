@@ -95,11 +95,15 @@ class AudioTrackMuxer(
                 checkNotCancelled()
                 if (videoPts <= audioPts) {
                     if (videoPts != Long.MAX_VALUE) {
+                        videoBuffer.position(videoInfo.offset)
+                        videoBuffer.limit(videoInfo.offset + videoInfo.size)
                         muxer.writeSampleData(outputVideoTrack, videoBuffer, videoInfo)
                         videoSamples++
                         videoPts = readSample(videoExtractor, videoBuffer, videoInfo)
                     }
                 } else {
+                    audioBuffer.position(audioInfo.offset)
+                    audioBuffer.limit(audioInfo.offset + audioInfo.size)
                     muxer.writeSampleData(outputAudioTrack!!, audioBuffer, audioInfo)
                     audioSamples++
                     audioPts = readSample(audioExtractor, audioBuffer, audioInfo)

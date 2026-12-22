@@ -70,19 +70,34 @@ class MainActivity : Activity() {
         }
         scroll.addView(root)
 
-        root.addView(text("把视频，轻松保存下来", 27f, white, true).apply { setPadding(0, dp(8), 0, dp(4)) }, params())
-        root.addView(text("下载 · 去水印 · 画质增强", 14f, muted), params())
-        root.addView(space(18), params(height = dp(18)))
+        root.addView(space(190), params(height = dp(190)))
 
         val inputPanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = rounded(panel, 22)
+            background = GlassUi.surface(this@MainActivity, 24)
             setPadding(dp(16), dp(16), dp(16), dp(16))
+            elevation = dp(8).toFloat()
         }
-        inputPanel.addView(text("粘贴视频链接", 18f, white, true), params())
-        inputPanel.addView(text("支持整段分享文案和短链接；先识别作品，再验证真实视频流。", 12f, muted).apply {
-            setPadding(0, dp(5), 0, dp(12))
+        val intro = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val linkIcon = text("↗", 30f, Color.rgb(48, 117, 232), true).apply {
+            gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(18).toFloat()
+                setColor(Color.argb(48, 70, 145, 255))
+            }
+        }
+        intro.addView(linkIcon, LinearLayout.LayoutParams(dp(58), dp(58)).apply { marginEnd = dp(12) })
+        val introText = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        introText.addView(text("粘贴视频链接或分享文案", 17f, white, true), params())
+        introText.addView(text("支持抖音、快手、B站等平台，智能解析", 12f, muted).apply {
+            setPadding(0, dp(4), 0, 0)
         }, params())
+        intro.addView(introText, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        inputPanel.addView(intro, params())
         linkInput = EditText(this).apply {
             hint = "粘贴抖音分享内容或视频链接"
             textSize = 13f
@@ -97,49 +112,77 @@ class MainActivity : Activity() {
             background = GlassUi.field(this@MainActivity)
         }
         inputPanel.addView(linkInput, params())
-        inputPanel.addView(actionButton("从剪贴板粘贴").apply {
+        inputPanel.addView(actionButton("↓  粘贴后解析").apply {
+            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(Color.rgb(94, 169, 250), Color.rgb(48, 126, 238))).apply {
+                cornerRadius = dp(28).toFloat()
+                setStroke(dp(1), Color.argb(110, 255, 255, 255))
+            }
+            setTextColor(Color.WHITE)
             setOnClickListener {
                 val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
                 val clip = clipboard.primaryClip
-                if (clip != null && clip.itemCount > 0) {
+                if (linkInput.text.isNullOrBlank() && clip != null && clip.itemCount > 0) {
                     linkInput.setText(clip.getItemAt(0).coerceToText(this@MainActivity).toString())
-                } else {
-                    Toast.makeText(this@MainActivity, "剪贴板没有可粘贴内容", Toast.LENGTH_SHORT).show()
                 }
+                startDirectDownload()
             }
-        }, params().apply { topMargin = dp(8) })
-        val download = actionButton("识别并下载视频  ↓")
-        download.setOnClickListener { startDirectDownload() }
-        inputPanel.addView(download, params().apply { topMargin = dp(12) })
+        }, params().apply { topMargin = dp(14) })
+        inputPanel.addView(actionButton("▣  打开下载  ↓").apply {
+            setOnClickListener { showTasks() }
+        }, params().apply { topMargin = dp(10) })
         root.addView(inputPanel, params())
         root.addView(space(22), params(height = dp(22)))
-        root.addView(text("核心功能", 19f, white, true), params())
-        root.addView(text("选择你要使用的工具", 12f, muted).apply { setPadding(0, dp(4), 0, dp(12)) }, params())
+        val featureHeading = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        featureHeading.addView(text("▦", 24f, Color.rgb(56, 139, 244), true), LinearLayout.LayoutParams(dp(34), -2))
+        featureHeading.addView(text("核心功能", 19f, white, true), params())
+        root.addView(featureHeading, params())
+        root.addView(text("强大实用的视频处理工具", 12f, muted).apply { setPadding(0, dp(4), 0, dp(12)) }, params())
 
-        data class Feature(val icon: String, val title: String, val description: String, val action: () -> Unit)
+        data class Feature(val icon: String, val title: String, val description: String, val tint: Int, val action: () -> Unit)
         val cards = listOf(
-            Feature("⬇", "视频下载", "下载可直接访问的视频文件") { startDirectDownload() },
-            Feature("✦", "AI 视频画质修复", "去水印 · AI 修复 · 清晰度增强 · AI 超分") { openVideoPicker() },
-            Feature("♫", "B站音频提取", "识别公开视频 · 提取可用音轨") {
-                startActivity(Intent(this, BiliAudioActivity::class.java))
-            },
-            Feature("▣", "本地文件", "打开手机中的视频和音频") { openLocalFiles() }
+            Feature("↓", "视频下载", "下载各大平台视频到本地", Color.rgb(125, 105, 239)) { startDirectDownload() },
+            Feature("◇", "AI 去水印", "智能识别并去除视频水印", Color.rgb(28, 178, 190)) { openVideoPicker() },
+            Feature("✦", "AI 超分引擎", "提升视频画质，支持高清增强", Color.rgb(232, 91, 157)) { openVideoPicker() }
         )
         cards.forEach { item ->
             val card = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                background = rounded(panel, 18)
-                setPadding(dp(16), dp(14), dp(16), dp(14))
-                elevation = dp(7).toFloat()
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                background = GlassUi.surface(this@MainActivity, 20)
+                setPadding(dp(14), dp(13), dp(14), dp(13))
+                elevation = dp(6).toFloat()
                 isClickable = true
                 isFocusable = true
                 setOnClickListener { item.action() }
             }
-            card.addView(text(item.icon, 24f, Color.rgb(112, 132, 195), true), params())
-            card.addView(text(item.title, 16f, white, true).apply { setPadding(0, dp(5), 0, dp(3)) }, params())
-            card.addView(text(item.description, 12f, muted), params())
+            val iconBubble = text(item.icon, 27f, item.tint, true).apply {
+                gravity = Gravity.CENTER
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(Color.argb(32, Color.red(item.tint), Color.green(item.tint), Color.blue(item.tint)))
+                }
+            }
+            card.addView(iconBubble, LinearLayout.LayoutParams(dp(62), dp(62)).apply { marginEnd = dp(14) })
+            val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            labels.addView(text(item.title, 16f, white, true), params())
+            labels.addView(text(item.description, 12f, muted).apply { setPadding(0, dp(4), 0, 0) }, params())
+            card.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
+            card.addView(text("›", 28f, muted, false), LinearLayout.LayoutParams(dp(24), -2))
             root.addView(card, params().apply { bottomMargin = dp(10) })
         }
+        root.addView(GlassUi.surface(this, 18).let { note ->
+            TextView(this).apply {
+                text = "ℹ  支持多平台视频解析与下载，操作简单，功能强大"
+                textSize = 12f
+                setTextColor(muted)
+                setPadding(dp(14), dp(14), dp(14), dp(14))
+                background = note
+            }
+        }, params().apply { topMargin = dp(4) })
 
         statusText = text("准备就绪。视频默认在本地处理；联网增强前会单独征求确认。", 12f, muted)
         statusText.setPadding(dp(2), dp(12), dp(2), dp(8))
@@ -318,7 +361,7 @@ class MainActivity : Activity() {
             }
             elevation = dp(16).toFloat()
         }
-        val entries = listOf("⌂" to ("首页" to "home"), "✦" to ("AI 修复" to "ai"), "⇩" to ("任务" to "tasks"), "▣" to ("文件" to "files"))
+        val entries = listOf("⌂" to ("首页" to "home"), "⇩" to ("任务" to "tasks"), "▣" to ("文件" to "files"))
         entries.forEach { (symbol, pair) ->
             val (label, key) = pair
             val selected = active == key
@@ -341,7 +384,6 @@ class MainActivity : Activity() {
                 setOnClickListener {
                     when (key) {
                         "home" -> showHome()
-                        "ai" -> openVideoPicker()
                         "tasks" -> showTasks()
                         else -> openLocalFiles()
                     }

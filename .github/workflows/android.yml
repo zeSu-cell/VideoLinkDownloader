@@ -1,8 +1,8 @@
 name: Android APK
 
+# Compilation is intentionally paused during development.
+# Run manually with workflow_dispatch only after implementation and review are complete.
 on:
-  push:
-    branches: [ "main" ]
   workflow_dispatch:
 
 jobs:

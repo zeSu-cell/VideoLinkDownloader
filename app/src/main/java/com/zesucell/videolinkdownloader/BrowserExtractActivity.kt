@@ -205,14 +205,13 @@ class BrowserExtractActivity : Activity() {
         fun onHlsCandidates(json: String) {
             try {
                 val array = JSONArray(json)
-                val candidate = (0 until array.length()).asSequence()
-                    .map { array.optString(it) }
-                    .firstOrNull { (it.startsWith("https://") || it.startsWith("http://")) && Uri.parse(it).path.orEmpty().endsWith(".m3u8", true) }
-                if (!candidate.isNullOrBlank()) runOnUiThread {
-                    if (selectedMediaUrl == null && !isFinishing && !isDestroyed) {
-                        selectedHlsUrl = candidate
-                        downloadButton.isEnabled = true
-                        status.text = "已检测到 HLS（M3U8）视频流，可以尝试下载并合并分段。"
+                // Route every manifest through observeCandidate so the selected URL
+                // and its player request headers are captured together on the UI thread.
+                for (i in 0 until array.length()) {
+                    val candidate = array.optString(i)
+                    if ((candidate.startsWith("https://") || candidate.startsWith("http://")) &&
+                        Uri.parse(candidate).path.orEmpty().endsWith(".m3u8", true)) {
+                        observeCandidate(candidate)
                     }
                 }
             } catch (_: Exception) { }

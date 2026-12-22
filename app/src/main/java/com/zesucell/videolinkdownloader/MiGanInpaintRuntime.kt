@@ -51,14 +51,20 @@ object MiGanInpaintRuntime {
     }
 
     @Synchronized
-    fun ensureReady(context: Context, callback: DownloadCallback? = null) {
+    fun ensureReady(
+        context: Context,
+        callback: DownloadCallback? = null,
+        isCancelled: () -> Boolean = { false }
+    ) {
+        if (isCancelled()) throw InterruptedException("已取消 MI-GAN 模型准备。")
         if (session != null) return
         val model = File(context.applicationContext.filesDir, MODEL_NAME)
         if (!model.exists() || model.length() != MODEL_BYTES ||
             sha256(model) != MODEL_SHA256
         ) {
-            downloadModel(model, callback)
+            downloadModel(model, callback, isCancelled)
         }
+        if (isCancelled()) throw InterruptedException("已取消 MI-GAN 模型准备。")
         val env = OrtEnvironment.getEnvironment()
         val options = OrtSession.SessionOptions()
         try {
@@ -94,7 +100,11 @@ object MiGanInpaintRuntime {
         }
     }
 
-    private fun downloadModel(destination: File, callback: DownloadCallback?) {
+    private fun downloadModel(
+        destination: File,
+        callback: DownloadCallback?,
+        isCancelled: () -> Boolean
+    ) {
         val partial = File(destination.parentFile, destination.name + ".part")
         partial.delete()
         val connection = (URL(MODEL_URL).openConnection() as HttpURLConnection).apply {
@@ -104,6 +114,7 @@ object MiGanInpaintRuntime {
             setRequestProperty("User-Agent", "VideoLinkDownloader-Android")
         }
         try {
+            if (isCancelled()) throw InterruptedException("已取消 MI-GAN 模型下载。")
             connection.connect()
             if (connection.responseCode !in 200..299) {
                 throw IllegalStateException("MI-GAN 模型下载失败（HTTP ${connection.responseCode}）")
@@ -114,6 +125,7 @@ object MiGanInpaintRuntime {
                     val buffer = ByteArray(256 * 1024)
                     var countTotal = 0L
                     while (true) {
+                        if (isCancelled()) throw InterruptedException("已取消 MI-GAN 模型下载。")
                         val count = input.read(buffer)
                         if (count < 0) break
                         output.write(buffer, 0, count)
@@ -123,6 +135,7 @@ object MiGanInpaintRuntime {
                     output.fd.sync()
                 }
             }
+            if (isCancelled()) throw InterruptedException("已取消 MI-GAN 模型下载。")
             if (partial.length() != MODEL_BYTES || sha256(partial) != MODEL_SHA256) {
                 throw IllegalStateException("MI-GAN 模型完整性校验失败，请重新下载。")
             }
@@ -356,7 +369,7 @@ object VideoFrameMiGanRepair {
                 ) ?: throw IllegalStateException("无法提取当前视频画面")
                 retriever.release()
                 check(!cancelled.get()) { "已取消 MI-GAN 修复。" }
-                main.post { callback.onProgress("首次使用正在下载并校验约 28MB 的 MI-GAN 模型…（下载阶段取消将在下载结束后生效）") }
+                main.post { callback.onProgress("首次使用正在准备 MI-GAN 模型…") }
                 MiGanInpaintRuntime.ensureReady(app, object : MiGanInpaintRuntime.DownloadCallback {
                     override fun onProgress(downloadedBytes: Long, totalBytes: Long) {
                         val percent = if (totalBytes > 0) {
@@ -366,7 +379,7 @@ object VideoFrameMiGanRepair {
                         }
                         main.post { callback.onProgress("正在下载 MI-GAN 模型：$percent") }
                     }
-                })
+                }) { cancelled.get() }
                 check(!cancelled.get()) { "已取消 MI-GAN 修复。" }
                 workingFrame = frame
                 regions.forEachIndexed { index, region ->

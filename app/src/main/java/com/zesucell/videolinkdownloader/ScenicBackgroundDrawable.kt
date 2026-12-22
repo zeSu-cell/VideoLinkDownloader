@@ -17,7 +17,7 @@ class ScenicBackgroundDrawable(context: Context) : Drawable() {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
     private val scenic = android.graphics.BitmapFactory.decodeResource(
         context.resources,
-        R.drawable.home_scenic,
+        R.drawable.file_00000000cdd881f984e7d70741470e05,
         android.graphics.BitmapFactory.Options().apply { inScaled = false; inPreferredConfig = android.graphics.Bitmap.Config.ARGB_8888 }
     )
     override fun draw(canvas: Canvas) {

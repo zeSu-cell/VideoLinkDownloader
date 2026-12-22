@@ -111,7 +111,6 @@ class PixelateRegionEffect(
                             setInactiveRegionUniform(index)
                         }
                     }
-                    }
                 }
                 program.setSamplerTexIdUniform("uTexSampler", inputTexId, 0)
                 program.bindAttributesAndUniforms()

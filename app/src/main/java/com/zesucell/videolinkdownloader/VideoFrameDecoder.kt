@@ -1,6 +1,7 @@
 package com.zesucell.videolinkdownloader
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.media.Image
 import android.media.MediaCodec
 import android.media.MediaExtractor
@@ -30,6 +31,12 @@ class VideoFrameDecoder(
         private val release: () -> Unit
     ) : Closeable {
         private var closed = false
+
+        /** Copies this decoded frame into an independent bitmap for AI inference. */
+        fun toBitmap(): Bitmap {
+            check(!closed) { "视频帧已释放" }
+            return Yuv420ImageConverter.toBitmap(image)
+        }
 
         @Synchronized
         override fun close() {

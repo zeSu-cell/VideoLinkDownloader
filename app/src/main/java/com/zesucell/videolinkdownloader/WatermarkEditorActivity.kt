@@ -43,13 +43,13 @@ class WatermarkEditorActivity : Activity() {
             setBackgroundColor(Color.rgb(10, 13, 28))
         }
         root.addView(TextView(this).apply {
-            text = "AI 视频去水印"
+            text = "视频去水印编辑器"
             textSize = 24f
             setTextColor(Color.WHITE)
             setTypeface(typeface, android.graphics.Typeface.BOLD)
         })
         root.addView(TextView(this).apply {
-            text = "本地视频 · 手动遮挡区域"
+            text = "本地文字候选扫描 · 手动遮挡区域"
             textSize = 13f
             setTextColor(Color.LTGRAY)
             setPadding(0, 6, 0, 12)

@@ -59,8 +59,8 @@ class BiliAudioActivity : Activity() {
                 val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
                 val clip = clipboard.primaryClip
                 if (clip != null && clip.itemCount > 0) {
-                    linkInput.setText(clip.getItemAt(0).coerceToText(this@MainActivity).toString())
-                } else Toast.makeText(this@MainActivity, "剪贴板没有链接", Toast.LENGTH_SHORT).show()
+                    linkInput.setText(clip.getItemAt(0).coerceToText(this@BiliAudioActivity).toString())
+                } else Toast.makeText(this@BiliAudioActivity, "剪贴板没有链接", Toast.LENGTH_SHORT).show()
             }
         }, matchWidth())
         root.addView(Button(this).apply {

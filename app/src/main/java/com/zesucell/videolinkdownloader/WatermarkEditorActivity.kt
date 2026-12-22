@@ -391,7 +391,11 @@ class WatermarkEditorActivity : Activity() {
             val progress = android.app.ProgressDialog(this).apply {
                 setTitle("AI 正在增强画面")
                 setMessage("正在提取当前视频帧并进行本地超分…")
-                setCancelable(false)
+                setCancelable(true)
+                setOnCancelListener {
+                    RealEsrganRuntime.cancelUpscale()
+                    info.text = "已请求取消当前画面 AI 超分。"
+                }
                 show()
             }
             VideoFrameUpscaler.upscaleCurrentFrame(this, uri, video.currentPosition.toLong(),

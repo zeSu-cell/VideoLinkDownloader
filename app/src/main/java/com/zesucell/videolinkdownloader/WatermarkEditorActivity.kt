@@ -65,11 +65,15 @@ class WatermarkEditorActivity : Activity() {
             setPadding(0, 6, 0, 12)
         })
 
+        // Fixed 16:9 landscape player stage.
         val preview = FrameLayout(this).apply {
-            background = GlassUi.surface(this@WatermarkEditorActivity, 18, true)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = dp(18).toFloat()
+                setColor(Color.BLACK)
+            }
             layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(220)
-            )
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(196)
+            ).apply { topMargin = dp(8); bottomMargin = dp(8) }
         }
         video = VideoView(this)
         preview.addView(video, FrameLayout.LayoutParams(
@@ -104,18 +108,11 @@ class WatermarkEditorActivity : Activity() {
             val videoWidth = player.videoWidth
             val videoHeight = player.videoHeight
             if (videoWidth > 0 && videoHeight > 0) {
-                val metrics = resources.displayMetrics
-                val availableWidth = metrics.widthPixels - (36 * metrics.density).toInt()
-                val availableHeight = minOf((metrics.heightPixels * 0.30f).toInt(), dp(260))
-                val aspect = videoWidth.toFloat() / videoHeight.toFloat()
-                val previewWidth = minOf(availableWidth, (availableHeight * aspect).toInt())
-                val previewHeight = (previewWidth / aspect).toInt()
-                preview.layoutParams = LinearLayout.LayoutParams(
-                    previewWidth, previewHeight
-                ).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(8); bottomMargin = dp(8) }
+                overlay.setVideoAspect(videoWidth.toFloat() / videoHeight.toFloat())
+                inputDetails.text = "视频比例：" + videoWidth + "×" + videoHeight + " · 横屏播放器 16:9"
             }
             video.start()
-            info.text = "视频已载入。拖动矩形移动，拖动右下角圆点调整大小。"
+            info.text = "视频已载入。横屏预览区可播放；拖动框选区域移动，拖动右下角圆点调整大小。"
             Thread({
                 val result = runCatching { VideoInputInspector.inspect(this, uri) }
                 runOnUiThread {
@@ -665,7 +662,36 @@ class WatermarkEditorActivity : Activity() {
         private var lastX = 0f
         private var lastY = 0f
         private var resizing = false
+        private var videoAspect = 16f / 9f
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+        fun setVideoAspect(aspect: Float) {
+            if (aspect > 0f && aspect.isFinite()) {
+                videoAspect = aspect
+                invalidate()
+            }
+        }
+
+        private fun contentRect(): RectF {
+            if (width <= 0 || height <= 0) return RectF()
+            val viewAspect = width.toFloat() / height.toFloat()
+            return if (videoAspect >= viewAspect) {
+                val contentHeight = width / videoAspect
+                val top = (height - contentHeight) / 2f
+                RectF(0f, top, width.toFloat(), top + contentHeight)
+            } else {
+                val contentWidth = height * videoAspect
+                val left = (width - contentWidth) / 2f
+                RectF(left, 0f, left + contentWidth, height.toFloat())
+            }
+        }
+
+        private fun toViewRect(normalized: RectF, content: RectF) = RectF(
+            content.left + normalized.left * content.width(),
+            content.top + normalized.top * content.height(),
+            content.left + normalized.right * content.width(),
+            content.top + normalized.bottom * content.height()
+        )
 
         init { isClickable = true }
 
@@ -703,11 +729,9 @@ class WatermarkEditorActivity : Activity() {
 
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
+            val content = contentRect()
             regions.forEachIndexed { index, normalized ->
-                val rect = RectF(
-                    normalized.left * width, normalized.top * height,
-                    normalized.right * width, normalized.bottom * height
-                )
+                val rect = toViewRect(normalized, content)
                 paint.style = Paint.Style.FILL
                 paint.color = if (index == selected) 0x667F62FF else 0x5574D8FF
                 canvas.drawRect(rect, paint)
@@ -725,23 +749,29 @@ class WatermarkEditorActivity : Activity() {
         override fun onTouchEvent(event: MotionEvent): Boolean {
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
+                    val content = contentRect()
+                    if (!content.contains(event.x, event.y)) return false
                     lastX = event.x
                     lastY = event.y
-                    selected = regions.indexOfLast {
-                        event.x >= it.left * width && event.x <= it.right * width &&
-                        event.y >= it.top * height && event.y <= it.bottom * height
+                    selected = regions.indexOfLast { normalized ->
+                        val rect = toViewRect(normalized, content)
+                        event.x >= rect.left && event.x <= rect.right &&
+                            event.y >= rect.top && event.y <= rect.bottom
                     }
-                    resizing = selected in regions.indices && kotlin.math.hypot(
-                        (event.x - regions[selected].right * width).toDouble(),
-                        (event.y - regions[selected].bottom * height).toDouble()
+                    val selectedRect = if (selected in regions.indices)
+                        toViewRect(regions[selected], content) else null
+                    resizing = selectedRect != null && kotlin.math.hypot(
+                        (event.x - selectedRect.right).toDouble(),
+                        (event.y - selectedRect.bottom).toDouble()
                     ) <= 42.0
                     invalidate()
                     return true
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    if (selected in regions.indices && width > 0 && height > 0) {
-                        val dx = (event.x - lastX) / width
-                        val dy = (event.y - lastY) / height
+                    val content = contentRect()
+                    if (selected in regions.indices && content.width() > 0f && content.height() > 0f) {
+                        val dx = (event.x - lastX) / content.width()
+                        val dy = (event.y - lastY) / content.height()
                         val region = regions[selected]
                         if (resizing) {
                             region.right = (region.right + dx).coerceIn(region.left + 0.06f, 1f)

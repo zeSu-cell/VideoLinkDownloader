@@ -293,30 +293,6 @@ class MainActivity : Activity() {
         setContentView(root)
     }
 
-    private fun showEditorIntro(uri: Uri) {
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(22), dp(30), dp(22), dp(22))
-            setBackgroundColor(bg)
-        }
-        root.addView(text("AI 视频去水印", 26f, white, true), params())
-        root.addView(text("已选择本地视频", 14f, muted).apply { setPadding(0, dp(8), 0, dp(16)) }, params())
-        root.addView(text(uri.toString(), 12f, muted), params())
-        root.addView(text(
-            "目标流程：本地扫描疑似水印 → 自动标记 → 手动移动/缩放/增删遮罩 → 调整高斯模糊或马赛克 → 预览并导出。",
-            14f, white
-        ).apply { setPadding(0, dp(20), 0, dp(12)) }, params())
-        root.addView(text(
-            "说明：当前工程尚未集成真正的 AI 检测模型和视频逐帧渲染引擎。现在不会伪称已完成去水印，也不会在未经确认时上传视频。",
-            13f, Color.rgb(255, 190, 120)
-        ), params())
-        root.addView(actionButton("重新选择视频").apply { setOnClickListener { openVideoPicker() } },
-            params().apply { topMargin = dp(20) })
-        root.addView(actionButton("返回首页").apply { setOnClickListener { showHome() } },
-            params().apply { topMargin = dp(10) })
-        setContentView(root)
-    }
-
     @Deprecated("Deprecated in Android API")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)

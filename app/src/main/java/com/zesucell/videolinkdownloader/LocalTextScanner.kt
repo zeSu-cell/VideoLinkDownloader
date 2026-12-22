@@ -19,7 +19,13 @@ import kotlin.math.max
 import kotlin.math.min
 
 object LocalTextScanner {
-    data class Candidate(val bounds: RectF, val hits: Int, val sampleText: String)
+    data class Observation(val timeMs: Long, val bounds: RectF)
+    data class Candidate(
+        val bounds: RectF,
+        val hits: Int,
+        val sampleText: String,
+        val observations: List<Observation> = emptyList()
+    )
 
     interface Callback {
         fun onProgress(current: Int, total: Int)
@@ -35,7 +41,8 @@ object LocalTextScanner {
         var bounds: RectF,
         var hits: Int = 0,
         var lastSample: Int = -1,
-        var sampleText: String = ""
+        var sampleText: String = "",
+        val observations: MutableList<Observation> = mutableListOf()
     )
 
     fun scan(context: Context, uri: Uri, callback: Callback): ScanHandle {
@@ -126,10 +133,17 @@ object LocalTextScanner {
                                 ) < 0.045
                             }
                             if (match == null) {
-                                candidates.add(MutableCandidate(RectF(bounds), 1, sample, text))
+                                candidates.add(
+                                    MutableCandidate(RectF(bounds), 1, sample, text).apply {
+                                        observations.add(Observation(timeMs, RectF(bounds)))
+                                    }
+                                )
                             } else {
-                                if (match.lastSample != sample) match.hits++
-                                match.lastSample = sample
+                                if (match.lastSample != sample) {
+                                    match.hits++
+                                    match.lastSample = sample
+                                    match.observations.add(Observation(timeMs, RectF(bounds)))
+                                }
                                 if (text.isNotBlank() && !match.sampleText.contains(text)) {
                                     match.sampleText = (match.sampleText + " " + text).take(60)
                                 }
@@ -147,7 +161,15 @@ object LocalTextScanner {
                         .filter { it.hits >= if (total >= 4) 2 else 1 }
                         .sortedByDescending { it.hits }
                         .take(12)
-                        .map { Candidate(RectF(it.bounds), it.hits, it.sampleText) }
+                        .map {
+                            Candidate(
+                                RectF(it.bounds),
+                                it.hits,
+                                it.sampleText,
+                                it.observations.sortedBy { observation -> observation.timeMs }
+                                    .map { observation -> Observation(observation.timeMs, RectF(observation.bounds)) }
+                            )
+                        }
                     main.post { if (!cancelled.get()) callback.onCompleted(filtered) }
                 }
             } catch (error: Exception) {

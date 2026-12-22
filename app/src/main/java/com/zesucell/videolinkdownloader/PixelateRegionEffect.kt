@@ -93,15 +93,24 @@ class PixelateRegionEffect(
                     val timeMs = (presentationTimeUs / 1000L).coerceAtLeast(0L)
                     dynamicTracks.forEachIndexed { index, track ->
                         val observations = track.observations
+                        // OCR samples are spaced several seconds apart. Extend each track
+                        // by half its local sample interval so persistent logos do not
+                        // reappear in the unsampled head/tail of a clip.
+                        val intervals = observations.zipWithNext { a, b ->
+                            (b.timeMs - a.timeMs).coerceAtLeast(0L)
+                        }.sorted()
+                        val toleranceMs = intervals.getOrNull(intervals.size / 2)
+                            ?.div(2L)?.coerceAtMost(8_000L) ?: 0L
                         val active = observations.isEmpty() ||
-                            timeMs in observations.first().timeMs..observations.last().timeMs
+                            (timeMs >= (observations.first().timeMs - toleranceMs).coerceAtLeast(0L) &&
+                                timeMs <= observations.last().timeMs + toleranceMs)
                         if (active) {
                             setRegionUniform(index, interpolateBounds(track, timeMs))
                         } else {
-                            // Do not keep masking the first/last detected position across portions
-                            // of the video where the watermark was never observed.
+                            // Outside the observed track window, leave the source untouched.
                             setInactiveRegionUniform(index)
                         }
+                    }
                     }
                 }
                 program.setSamplerTexIdUniform("uTexSampler", inputTexId, 0)

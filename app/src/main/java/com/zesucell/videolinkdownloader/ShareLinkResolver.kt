@@ -95,17 +95,27 @@ object ShareLinkResolver {
             is JSONArray -> for (i in 0 until value.length()) collectMedia(value.opt(i), out, key)
             is String -> {
                 val candidate = cleanUrl(value)
-                if ((key.contains("play") || key.contains("download") || key.contains("url") || key.contains("src")) &&
-                    looksLikeVideo(candidate)) out.add(candidate)
+                if (looksLikeVideo(candidate) &&
+                    (key.contains("play") || key.contains("download") || key.contains("url") ||
+                        key.contains("src") || key.contains("video") || key.isBlank())) out.add(candidate)
             }
         }
     }
 
     private fun cleanUrl(raw: String): String {
-        var value = raw.replace("\\\\u002F", "/").replace("\\\\/", "/")
-            .replace("&amp;", "&").replace("\\u0026", "&").trim()
+        var value = raw.trim()
+            .replace("\\\\u002F", "/")
+            .replace("\\u002F", "/")
+            .replace("\\\\/", "/")
+            .replace("\\/", "/")
+            .replace("\\\\u0026", "&")
+            .replace("\\u0026", "&")
+            .replace("&amp;", "&")
+            .replace("\\u003D", "=")
+            .replace("\\u003d", "=")
+        value = try { URLDecoder.decode(value, "UTF-8") } catch (_: Exception) { value }
         if (value.startsWith("//")) value = "https:$value"
-        return value.trimEnd('\\', '"', '\'', ',', ')', ']')
+        return value.trim().trimEnd('\\', '"', '\'', ',', ')', ']', ';')
     }
 
     private fun looksLikeVideo(value: String): Boolean {

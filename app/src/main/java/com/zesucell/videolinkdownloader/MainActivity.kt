@@ -3,6 +3,8 @@ package com.zesucell.videolinkdownloader
 import android.app.Activity
 import android.app.DownloadManager
 import android.content.Context
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
@@ -86,6 +88,17 @@ class MainActivity : Activity() {
             background = rounded(Color.rgb(34, 40, 69), 14)
         }
         inputPanel.addView(linkInput, params())
+        inputPanel.addView(actionButton("粘贴剪贴板链接").apply {
+            setOnClickListener {
+                val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                val clip = clipboard.primaryClip
+                if (clip != null && clip.itemCount > 0) {
+                    linkInput.setText(clip.getItemAt(0).coerceToText(this@MainActivity).toString())
+                } else {
+                    Toast.makeText(this@MainActivity, "剪贴板没有可粘贴内容", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }, params().apply { topMargin = dp(8) })
         val download = actionButton("开始下载  ↓")
         download.setOnClickListener { startDirectDownload() }
         inputPanel.addView(download, params().apply { topMargin = dp(12) })

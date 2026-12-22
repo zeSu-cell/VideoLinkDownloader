@@ -140,11 +140,29 @@ object ShareLinkResolver {
         try {
             val code = connection.responseCode
             if (code !in 200..299 && code != 206) throw IllegalStateException("视频资源不可访问（HTTP $code）")
-            val mime = connection.contentType.orEmpty().lowercase()
-            val bytes = connection.inputStream.use { input -> ByteArray(32).also { input.read(it) } }
-            val isMp4 = bytes.size >= 8 && String(bytes, 4, 4, Charsets.US_ASCII) == "ftyp"
+            val mime = connection.contentType.orEmpty().substringBefore(';').trim().lowercase()
+            val path = Uri.parse(connection.url.toString()).lastPathSegment.orEmpty().lowercase()
+            if (path.endsWith(".m3u8") || path.endsWith(".mpd") ||
+                path.endsWith(".ts") || path.endsWith(".m4s") ||
+                path.endsWith(".mpegts") || mime.contains("mpegurl") ||
+                mime.contains("dash+xml") || mime == "video/mp2t" ||
+                mime == "video/iso.segment") {
+                throw IllegalStateException("检测到的是播放列表或视频分片，不是完整视频文件；当前版本暂不支持 HLS/DASH 合并")
+            }
+            val header = ByteArray(12)
+            val headerSize = connection.inputStream.use { input ->
+                var total = 0
+                while (total < header.size) {
+                    val read = input.read(header, total, header.size - total)
+                    if (read < 0) break
+                    total += read
+                }
+                total
+            }
+            val isMp4 = headerSize >= 8 &&
+                String(header, 4, 4, Charsets.US_ASCII) == "ftyp"
             if (!mime.startsWith("video/") && !isMp4) {
-                throw IllegalStateException("服务器返回的不是视频文件，已取消下载")
+                throw IllegalStateException("服务器返回的不是可直接下载的视频文件，已取消下载")
             }
             return ResolvedVideo(connection.url.toString(), title, pageUrl)
         } finally {

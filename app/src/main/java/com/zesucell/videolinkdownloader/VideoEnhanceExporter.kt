@@ -155,6 +155,7 @@ object VideoEnhanceExporter {
                         }
                     }
                 } ?: throw IllegalStateException("无法写入增强视频。")
+                checkCancelled()
                 resolver.update(uri, ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }, null, null)
                 return uri
             } catch (error: Exception) { resolver.delete(uri, null, null); throw error }

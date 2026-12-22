@@ -335,6 +335,7 @@ object VideoFrameMiGanRepair {
         worker.execute {
             var frame: Bitmap? = null
             var repaired: Bitmap? = null
+            var workingFrame: Bitmap? = null
             val retriever = android.media.MediaMetadataRetriever()
             try {
                 retriever.setDataSource(app, videoUri)
@@ -354,14 +355,16 @@ object VideoFrameMiGanRepair {
                         main.post { callback.onProgress("正在下载 MI-GAN 模型：$percent") }
                     }
                 })
-                var working = frame
+                workingFrame = frame
                 regions.forEachIndexed { index, region ->
                     main.post { callback.onProgress("MI-GAN 正在修复第 ${index + 1}/${regions.size} 个区域…") }
-                    val next = MiGanInpaintRuntime.inpaint(working, region)
-                    if (working !== frame) working.recycle()
-                    working = next
+                    val current = workingFrame ?: throw IllegalStateException("当前修复帧已释放")
+                    val next = MiGanInpaintRuntime.inpaint(current, region)
+                    if (current !== frame) current.recycle()
+                    workingFrame = next
                 }
-                repaired = working
+                repaired = workingFrame
+                workingFrame = null
                 val saved = saveImage(app, repaired)
                 main.post { callback.onCompleted(saved) }
             } catch (error: Exception) {
@@ -369,6 +372,7 @@ object VideoFrameMiGanRepair {
             } finally {
                 try { retriever.release() } catch (_: Exception) { }
                 frame?.recycle()
+                workingFrame?.takeIf { it !== frame }?.recycle()
                 if (repaired !== frame) repaired?.recycle()
             }
         }

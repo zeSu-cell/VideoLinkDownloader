@@ -104,14 +104,23 @@ object WatermarkExporter {
                         mainHandler.post { callback.onProgress(-1) }
                         publishExecutor.execute {
                             try {
-                                val savedUri = publishOutput(appContext, tempOutput)
+                                if (cancelRequested) throw ExportCancelledException()
+                                val savedUri = publishOutput(appContext, tempOutput) {
+                                    if (cancelRequested) throw ExportCancelledException()
+                                }
+                                if (cancelRequested) {
+                                    appContext.contentResolver.delete(savedUri, null, null)
+                                    throw ExportCancelledException()
+                                }
                                 tempOutput.delete()
                                 busy.set(false)
                                 mainHandler.post { callback.onProgress(100); callback.onCompleted(savedUri) }
                             } catch (error: Exception) {
                                 tempOutput.delete()
                                 busy.set(false)
-                                mainHandler.post { callback.onError(error.message ?: "保存处理后的视频失败。") }
+                                mainHandler.post {
+                                    callback.onError(if (error is ExportCancelledException) "已取消视频处理。" else error.message ?: "保存处理后的视频失败。")
+                                }
                             }
                         }
                     }
@@ -153,7 +162,9 @@ object WatermarkExporter {
             callback.onError(error.message ?: "无法启动视频导出。")
         }
     }
-    private fun publishOutput(context: Context, sourceFile: File): Uri {
+    private class ExportCancelledException : Exception()
+
+    private fun publishOutput(context: Context, sourceFile: File, checkCancelled: () -> Unit): Uri {
         if (!sourceFile.isFile || sourceFile.length() <= 0L) {
             throw IllegalStateException("处理后的视频文件为空或不存在，未保存到相册。")
         }
@@ -170,7 +181,15 @@ object WatermarkExporter {
                 ?: throw IllegalStateException("无法在媒体库创建导出文件。")
             try {
                 resolver.openOutputStream(uri)?.use { output ->
-                    sourceFile.inputStream().use { input -> input.copyTo(output) }
+                    sourceFile.inputStream().use { input ->
+                        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                        while (true) {
+                            checkCancelled()
+                            val read = input.read(buffer)
+                            if (read < 0) break
+                            output.write(buffer, 0, read)
+                        }
+                    }
                 } ?: throw IllegalStateException("无法写入导出视频。")
                 val ready = ContentValues().apply {
                     put(MediaStore.Video.Media.IS_PENDING, 0)
@@ -189,7 +208,22 @@ object WatermarkExporter {
             throw IllegalStateException("无法创建视频目录。")
         }
         val destination = File(directory, name)
-        sourceFile.copyTo(destination, overwrite = false)
+        try {
+            sourceFile.inputStream().use { input ->
+                destination.outputStream().use { output ->
+                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                    while (true) {
+                        checkCancelled()
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        output.write(buffer, 0, read)
+                    }
+                }
+            }
+        } catch (error: Exception) {
+            destination.delete()
+            throw error
+        }
         return Uri.fromFile(destination)
     }
 }

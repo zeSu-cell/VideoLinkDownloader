@@ -136,8 +136,9 @@ object RealEsrganRuntime {
                         false
                     } else {
                         val files = directory.listFiles().orEmpty().map { it.name }.toSet()
-                        files.any { it.endsWith(".param") } &&
-                            files.any { it.endsWith(".bin") }
+                        val paramStems = files.filter { it.endsWith(".param") }.map { it.removeSuffix(".param") }.toSet()
+                        val weightStems = files.filter { it.endsWith(".bin") }.map { it.removeSuffix(".bin") }.toSet()
+                        paramStems.intersect(weightStems).isNotEmpty()
                     }
                 } ?: throw IllegalStateException("模型包中没有找到成对的 .param / .bin Real-ESRGAN 模型文件")
 
@@ -218,7 +219,9 @@ object RealEsrganRuntime {
                 false
             } else {
                 val files = directory.listFiles().orEmpty().map { it.name }.toSet()
-                files.any { it.endsWith(".param") } && files.any { it.endsWith(".bin") }
+                val paramStems = files.filter { it.endsWith(".param") }.map { it.removeSuffix(".param") }.toSet()
+                val weightStems = files.filter { it.endsWith(".bin") }.map { it.removeSuffix(".bin") }.toSet()
+                paramStems.intersect(weightStems).isNotEmpty()
             }
         } ?: return null
         return RuntimeFiles(executable, model)

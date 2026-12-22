@@ -120,16 +120,22 @@ class BrowserExtractActivity : Activity() {
             setOnClickListener { scanPage() }
         }
         downloadButton = Button(this).apply {
-            text = "下载已识别视频"
+            text = "等待识别视频…"
             isAllCaps = false
             isEnabled = false
+            visibility = View.VISIBLE
+            textSize = 16f
+            setTextColor(Color.WHITE)
+            setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(35, 132, 235)))
+            minHeight = (56 * resources.displayMetrics.density).toInt()
             setOnClickListener { if (selectedMediaUrl != null) downloadSelected() else downloadHlsSelected() }
         }
-        actions.addView(scanButton, LinearLayout.LayoutParams(0, 52, 1f))
-        actions.addView(downloadButton, LinearLayout.LayoutParams(0, 52, 1f))
-        root.addView(actions, LinearLayout.LayoutParams(-1, -2))
-        // Keep the download action visible above the browser viewport.
+        actions.addView(scanButton, LinearLayout.LayoutParams(0, 48, 1f))
+        // Dedicated, full-width download action is anchored below the WebView so it
+        // cannot be pushed off-screen by a tall page or browser content.
         root.addView(webView, LinearLayout.LayoutParams(-1, 0, 1f))
+        root.addView(scanButton, LinearLayout.LayoutParams(-1, 48))
+        root.addView(downloadButton, LinearLayout.LayoutParams(-1, (56 * resources.displayMetrics.density).toInt()))
         setContentView(root)
 
         val raw = intent.getStringExtra("share_text").orEmpty()
@@ -295,8 +301,10 @@ class BrowserExtractActivity : Activity() {
                             if (key.equals("Accept", true) || key.equals("Accept-Language", true) || key.equals("Origin", true)) put(key, headerValue)
                         }
                     }
+                    downloadButton.visibility = View.VISIBLE
                     downloadButton.isEnabled = true
-                    status.text = "检测到 HLS（M3U8）播放列表，已保存网页请求信息，可尝试下载普通点播流。"
+                    downloadButton.text = "↓ 下载已识别视频（HLS）"
+                    status.text = "检测到 HLS（M3U8）播放列表，可点击下方按钮尝试下载。"
                     Diagnostics.record(this, "动态识别", "已捕获 HLS 播放列表", "已保存 User-Agent、Referer 及可用 Cookie")
                 }
             }
@@ -399,9 +407,11 @@ class BrowserExtractActivity : Activity() {
                                             if (key.equals("Accept", true) || key.equals("Accept-Language", true) || key.equals("Origin", true)) put(key, value)
                                         }
                                     }
+                                    downloadButton.visibility = View.VISIBLE
                                     downloadButton.isEnabled = true
-                                    Diagnostics.record(this@BrowserExtractActivity, "动态识别", "已验证可下载视频源", "MIME=$selectedMediaMime")
-                        status.text = "已验证视频文件（$selectedMediaMime），可以下载。"
+                                    downloadButton.text = "↓ 下载已识别视频"
+                                    Diagnostics.record(this@BrowserExtractActivity, "动态识别", "下载按钮已显示", "MIME=$selectedMediaMime")
+                                    status.text = "已验证视频文件（$selectedMediaMime），点击下方蓝色按钮下载。"
                                 }
                             }
                         } else {

@@ -52,10 +52,14 @@ class AudioTrackMuxer(
         var muxerStarted = false
         try {
             checkNotCancelled()
-            videoExtractor.setDataSource(resolver.openAssetFileDescriptor(encodedVideoUri, "r")
-                ?: throw IllegalArgumentException("无法打开编码后的视频文件"))
-            audioExtractor.setDataSource(resolver.openAssetFileDescriptor(originalSourceUri, "r")
-                ?: throw IllegalArgumentException("无法打开原始视频文件"))
+            resolver.openFileDescriptor(encodedVideoUri, "r").use { descriptor ->
+                val source = descriptor ?: throw IllegalArgumentException("无法打开编码后的视频文件")
+                videoExtractor.setDataSource(source.fileDescriptor)
+            }
+            resolver.openFileDescriptor(originalSourceUri, "r").use { descriptor ->
+                val source = descriptor ?: throw IllegalArgumentException("无法打开原始视频文件")
+                audioExtractor.setDataSource(source.fileDescriptor)
+            }
 
             val videoTrack = findTrack(videoExtractor, "video/")
                 ?: throw IllegalArgumentException("编码文件中没有视频轨道")
@@ -63,7 +67,7 @@ class AudioTrackMuxer(
             videoExtractor.selectTrack(videoTrack)
             if (audioTrack != null) audioExtractor.selectTrack(audioTrack)
 
-            outputDescriptor = resolver.openFileDescriptor(outputUri, "rw")
+            outputDescriptor = resolver.openFileDescriptor(outputUri, "rwt")
                 ?: throw IllegalArgumentException("无法创建合成视频文件")
             muxer = MediaMuxer(
                 outputDescriptor.fileDescriptor,

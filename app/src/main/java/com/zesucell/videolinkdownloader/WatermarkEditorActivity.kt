@@ -319,10 +319,20 @@ class WatermarkEditorActivity : Activity() {
             val progress = android.app.ProgressDialog(this).apply {
                 setTitle("正在增强整段视频")
                 setMessage("本地 GPU 正在逐帧优化画面，请保持应用打开…")
-                setCancelable(false)
+                setProgressStyle(android.app.ProgressDialog.STYLE_HORIZONTAL)
+                max = 100
+                progress = 0
+                setCancelable(true)
+                setOnCancelListener { VideoEnhanceExporter.cancel() }
                 show()
             }
             VideoEnhanceExporter.export(this, uri, enhanceLevel, outputHeight, object : VideoEnhanceExporter.Callback {
+                override fun onProgress(percent: Int) {
+                    if (!isFinishing && progress.isShowing) {
+                        progress.progress = percent
+                        progress.setMessage("本地 GPU 正在处理整段视频：$percent%")
+                    }
+                }
                 override fun onCompleted(output: Uri) {
                     progress.dismiss()
                     info.text = "整段视频画质增强完成，已保存到 Movies/VideoStudio。原视频保持不变。"

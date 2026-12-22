@@ -92,7 +92,16 @@ class PixelateRegionEffect(
                 if (dynamicTracks.isNotEmpty()) {
                     val timeMs = (presentationTimeUs / 1000L).coerceAtLeast(0L)
                     dynamicTracks.forEachIndexed { index, track ->
-                        setRegionUniform(index, interpolateBounds(track, timeMs))
+                        val observations = track.observations
+                        val active = observations.isEmpty() ||
+                            timeMs in observations.first().timeMs..observations.last().timeMs
+                        if (active) {
+                            setRegionUniform(index, interpolateBounds(track, timeMs))
+                        } else {
+                            // Do not keep masking the first/last detected position across portions
+                            // of the video where the watermark was never observed.
+                            setInactiveRegionUniform(index)
+                        }
                     }
                 }
                 program.setSamplerTexIdUniform("uTexSampler", inputTexId, 0)
@@ -114,6 +123,12 @@ class PixelateRegionEffect(
                     rect.bottom.coerceIn(0f, 1f)
                 )
             )
+        }
+
+        private fun setInactiveRegionUniform(index: Int) {
+            // Deliberately outside normalized frame coordinates; unlike a zero-size rectangle,
+            // this cannot create a feathered pixel at the top-left edge.
+            program.setFloatsUniform("uRegion$index", floatArrayOf(2f, 2f, 3f, 3f))
         }
 
         private fun interpolateBounds(track: LocalTextScanner.Candidate, timeMs: Long): RectF {

@@ -166,7 +166,7 @@ class VideoFrameDecoder(
         inputBuffer.clear()
         val sampleSize = extractor.readSampleData(inputBuffer, 0)
         if (sampleSize < 0) {
-            codec.queueInputBuffer(
+            activeCodec.queueInputBuffer(
                 inputIndex, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM
             )
             inputEos = true

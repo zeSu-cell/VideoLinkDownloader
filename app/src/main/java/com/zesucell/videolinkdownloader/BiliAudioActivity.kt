@@ -204,6 +204,7 @@ class BiliAudioActivity : Activity() {
                 val selectedPage = pages?.let { list ->
                     (0 until list.length()).map { list.optJSONObject(it) }.firstOrNull { it?.optInt("page", -1) == requestedPage }
                 }
+                if (requestedPage > 1 && selectedPage == null) throw IllegalArgumentException("视频没有第 $requestedPage P")
                 val cid = selectedPage?.optLong("cid") ?: data.optLong("cid")
                 if (cid <= 0) throw IllegalStateException("未能取得视频分 P 信息")
                 val playApi = "https://api.bilibili.com/x/player/playurl?cid=$cid&qn=80&fnval=16&fourk=0" + if (bvid != null) "&bvid=$bvid" else "&avid=$aid"
@@ -212,7 +213,10 @@ class BiliAudioActivity : Activity() {
                 val audioArray = playJson.optJSONObject("data")?.optJSONObject("dash")?.optJSONArray("audio")
                     ?: throw IllegalStateException("该视频未返回可用音频流，可能需要平台授权或当前接口不支持")
                 if (audioArray.length() == 0) throw IllegalStateException("没有可用音频流")
-                val audio = audioArray.getJSONObject(0)
+                val audio = (0 until audioArray.length())
+                    .map { audioArray.getJSONObject(it) }
+                    .maxByOrNull { it.optLong("bandwidth", 0L) }
+                    ?: throw IllegalStateException("没有可用音频流")
                 val audioUrl = audio.optString("baseUrl").ifBlank { audio.optString("base_url") }
                 if (audioUrl.isBlank()) throw IllegalStateException("音频地址为空")
                 val output = saveAudioStream(audioUrl)

@@ -130,7 +130,6 @@ class BrowserExtractActivity : Activity() {
             minHeight = (56 * resources.displayMetrics.density).toInt()
             setOnClickListener { if (selectedMediaUrl != null) downloadSelected() else downloadHlsSelected() }
         }
-        actions.addView(scanButton, LinearLayout.LayoutParams(0, 48, 1f))
         // Dedicated, full-width download action is anchored below the WebView so it
         // cannot be pushed off-screen by a tall page or browser content.
         root.addView(webView, LinearLayout.LayoutParams(-1, 0, 1f))

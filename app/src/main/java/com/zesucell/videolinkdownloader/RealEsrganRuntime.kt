@@ -37,7 +37,18 @@ object RealEsrganRuntime {
     }
 
     private val upscaleCancelled = AtomicBoolean(false)
+    private val installCancelled = AtomicBoolean(false)
     @Volatile private var activeProcess: Process? = null
+    @Volatile private var activeInstallConnection: HttpURLConnection? = null
+
+    fun cancelInstall() {
+        installCancelled.set(true)
+        activeInstallConnection?.disconnect()
+    }
+
+    private fun checkInstallNotCancelled() {
+        if (installCancelled.get()) throw InterruptedException("已取消 AI 模型安装。")
+    }
 
     fun isInstalled(context: Context): Boolean = findRuntime(context) != null
 
@@ -53,11 +64,14 @@ object RealEsrganRuntime {
 
     fun install(context: Context, callback: InstallCallback) {
         val app = context.applicationContext
+        installCancelled.set(false)
         thread(name = "realesrgan-install") {
             val root = File(app.filesDir, "ai-realesrgan")
             val archive = File(root, BUNDLE_NAME)
             val staging = File(root, "staging")
+            var temporary: File? = null
             try {
+                checkInstallNotCancelled()
                 if (!root.exists() && !root.mkdirs()) {
                     throw IllegalStateException("无法创建 AI 模型目录")
                 }
@@ -68,13 +82,15 @@ object RealEsrganRuntime {
                         instanceFollowRedirects = true
                         setRequestProperty("User-Agent", "VideoLinkDownloader/1.0")
                     }
+                    activeInstallConnection = connection
                     try {
+                        checkInstallNotCancelled()
                         connection.connect()
                         if (connection.responseCode !in 200..299) {
                             throw IllegalStateException("模型下载失败：HTTP ${connection.responseCode}")
                         }
                         val total = connection.contentLengthLong
-                        val temporary = File(root, "$BUNDLE_NAME.part")
+                        temporary = File(root, "$BUNDLE_NAME.part")
                         BufferedInputStream(connection.inputStream).use { input ->
                             FileOutputStream(temporary).use { output ->
                                 val buffer = ByteArray(64 * 1024)
@@ -82,6 +98,7 @@ object RealEsrganRuntime {
                                 var downloaded = 0L
                                 var lastPercent = -1
                                 while (input.read(buffer).also { count = it } >= 0) {
+                                    checkInstallNotCancelled()
                                     if (count == 0) continue
                                     output.write(buffer, 0, count)
                                     downloaded += count
@@ -96,6 +113,7 @@ object RealEsrganRuntime {
                                 output.fd.sync()
                             }
                         }
+                        checkInstallNotCancelled()
                         if (temporary.length() < 1024 * 1024) {
                             temporary.delete()
                             throw IllegalStateException("下载文件异常，模型包不完整")
@@ -104,18 +122,22 @@ object RealEsrganRuntime {
                             temporary.copyTo(archive, overwrite = true)
                             temporary.delete()
                         }
+                        temporary = null
                     } finally {
                         connection.disconnect()
+                        if (activeInstallConnection === connection) activeInstallConnection = null
                     }
                 }
 
                 staging.deleteRecursively()
                 if (!staging.mkdirs()) throw IllegalStateException("无法创建模型解压目录")
+                checkInstallNotCancelled()
                 ZipInputStream(BufferedInputStream(archive.inputStream())).use { zip ->
                     val buffer = ByteArray(64 * 1024)
                     var extractedBytes = 0L
                     val maxExtractedBytes = 1024L * 1024L * 1024L
                     while (true) {
+                        checkInstallNotCancelled()
                         val entry = zip.nextEntry ?: break
                         val output = File(staging, entry.name).canonicalFile
                         val base = staging.canonicalFile
@@ -133,6 +155,7 @@ object RealEsrganRuntime {
                             FileOutputStream(output).use { stream ->
                                 var count: Int
                                 while (zip.read(buffer).also { count = it } > 0) {
+                                    checkInstallNotCancelled()
                                     extractedBytes += count
                                     if (extractedBytes > maxExtractedBytes) {
                                         throw IllegalStateException("AI 模型压缩包解压体积超过 1GB，已停止安装。")
@@ -145,6 +168,7 @@ object RealEsrganRuntime {
                     }
                 }
 
+                checkInstallNotCancelled()
                 val executable = staging.walkTopDown().firstOrNull {
                     it.isFile && it.name == "realsr-ncnn"
                 } ?: throw IllegalStateException("模型包中没有找到 realsr-ncnn 运行程序")
@@ -165,6 +189,7 @@ object RealEsrganRuntime {
                     }
                 } ?: throw IllegalStateException("模型包中没有找到成对的 .param / .bin Real-ESRGAN 模型文件")
 
+                checkInstallNotCancelled()
                 executable.setExecutable(true, true)
                 val finalRoot = File(root, "runtime")
                 finalRoot.deleteRecursively()
@@ -176,10 +201,16 @@ object RealEsrganRuntime {
                 val installedExe = File(finalRoot, executable.relativeTo(staging).path)
                 val installedModel = File(finalRoot, model.relativeTo(staging).path)
                 installedExe.setExecutable(true, true)
+                checkInstallNotCancelled()
                 callback.onComplete(InstallResult(installedExe, installedModel))
             } catch (error: Exception) {
+                temporary?.delete()
+                File(root, "$BUNDLE_NAME.part").delete()
                 staging.deleteRecursively()
-                callback.onError(error.message ?: "安装 AI 模型失败")
+                callback.onError(if (installCancelled.get()) "已取消 AI 模型安装。" else error.message ?: "安装 AI 模型失败")
+            } finally {
+                activeInstallConnection?.disconnect()
+                activeInstallConnection = null
             }
         }
     }

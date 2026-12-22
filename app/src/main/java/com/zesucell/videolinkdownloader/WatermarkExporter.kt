@@ -20,10 +20,12 @@ import androidx.media3.transformer.Transformer
 import androidx.media3.transformer.ProgressHolder
 import java.io.File
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 @OptIn(UnstableApi::class)
 object WatermarkExporter {
     @Volatile private var activeTransformer: Transformer? = null
+    private val busy = AtomicBoolean(false)
     private val publishExecutor = Executors.newSingleThreadExecutor()
     @Volatile private var cancelRequested = false
     private val progressHandler = Handler(Looper.getMainLooper())
@@ -60,8 +62,8 @@ object WatermarkExporter {
             callback.onError("请先添加至少一个遮挡区域。")
             return
         }
-        if (activeTransformer != null) {
-            callback.onError("已有视频正在导出，请稍后再试。")
+        if (!busy.compareAndSet(false, true)) {
+            callback.onError("已有视频正在导出或保存，请稍后再试。")
             return
         }
 
@@ -69,6 +71,7 @@ object WatermarkExporter {
         val appContext = context.applicationContext
         val tempDir = File(appContext.cacheDir, "video-studio-export")
         if (!tempDir.exists() && !tempDir.mkdirs()) {
+            busy.set(false)
             callback.onError("无法创建临时导出目录。")
             return
         }
@@ -93,9 +96,11 @@ object WatermarkExporter {
                             try {
                                 val savedUri = publishOutput(appContext, tempOutput)
                                 tempOutput.delete()
+                                busy.set(false)
                                 mainHandler.post { callback.onProgress(100); callback.onCompleted(savedUri) }
                             } catch (error: Exception) {
                                 tempOutput.delete()
+                                busy.set(false)
                                 mainHandler.post { callback.onError(error.message ?: "保存处理后的视频失败。") }
                             }
                         }
@@ -108,6 +113,7 @@ object WatermarkExporter {
                     ) {
                         stopProgress()
                         tempOutput.delete()
+                        busy.set(false)
                         mainHandler.post {
                             callback.onError(if (cancelRequested) "已取消视频处理。" else exportException.message ?: "视频处理失败。")
                         }
@@ -133,6 +139,7 @@ object WatermarkExporter {
         } catch (error: Exception) {
             stopProgress()
             tempOutput.delete()
+            busy.set(false)
             callback.onError(error.message ?: "无法启动视频导出。")
         }
     }

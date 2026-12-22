@@ -13,10 +13,6 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
-        // This app targets current Android phones; avoid packaging unused 32-bit native libraries.
-        ndk {
-            abiFilters += listOf("arm64-v8a")
-        }
     }
 
     // Produce an ARM64-only APK instead of a universal APK containing every CPU architecture.

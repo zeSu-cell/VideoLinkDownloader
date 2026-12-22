@@ -317,7 +317,7 @@ class MainActivity : Activity() {
             }
             elevation = dp(16).toFloat()
         }
-        val entries = listOf("⌂" to ("首页" to "home"), "⇩" to ("任务" to "tasks"), "▣" to ("文件" to "files"))
+        val entries = listOf("⌂" to ("首页" to "home"), "✦" to ("AI 修复" to "ai"), "⇩" to ("任务" to "tasks"), "▣" to ("文件" to "files"))
         entries.forEach { (symbol, pair) ->
             val (label, key) = pair
             val selected = active == key
@@ -340,6 +340,7 @@ class MainActivity : Activity() {
                 setOnClickListener {
                     when (key) {
                         "home" -> showHome()
+                        "ai" -> openVideoPicker()
                         "tasks" -> showTasks()
                         else -> openLocalFiles()
                     }

@@ -107,14 +107,30 @@ class BrowserExtractActivity : Activity() {
         val script = """
             (function() {
               var urls = [];
+              var hls = [];
               document.querySelectorAll('video').forEach(function(v) {
-                if (v.currentSrc) urls.push(v.currentSrc);
-                if (v.src) urls.push(v.src);
-                v.querySelectorAll('source').forEach(function(s) { if (s.src) urls.push(s.src); });
+                if (v.currentSrc) {
+                  urls.push(v.currentSrc);
+                  if (/\.m3u8(?:[?#]|$)/i.test(v.currentSrc)) hls.push(v.currentSrc);
+                }
+                if (v.src) {
+                  urls.push(v.src);
+                  if (/\.m3u8(?:[?#]|$)/i.test(v.src)) hls.push(v.src);
+                }
+                v.querySelectorAll('source').forEach(function(s) {
+                  if (s.src) {
+                    urls.push(s.src);
+                    if (/\.m3u8(?:[?#]|$)/i.test(s.src)) hls.push(s.src);
+                  }
+                });
               });
               performance.getEntriesByType('resource').forEach(function(e) {
-                if (e.name && /video|\.mp4|\.m3u8|mime_type=video|tos-cn-ve/i.test(e.name)) urls.push(e.name);
+                if (e.name && /video|\.mp4|\.m3u8|mime_type=video|tos-cn-ve/i.test(e.name)) {
+                  urls.push(e.name);
+                  if (/\.m3u8(?:[?#]|$)/i.test(e.name)) hls.push(e.name);
+                }
               });
+              window.VideoCapture.onHlsCandidates(JSON.stringify(Array.from(new Set(hls))));
               window.VideoCapture.onCandidates(JSON.stringify(Array.from(new Set(urls))));
             })();
         """.trimIndent()

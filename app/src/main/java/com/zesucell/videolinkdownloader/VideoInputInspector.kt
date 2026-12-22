@@ -35,8 +35,12 @@ object VideoInputInspector {
             val fps = frameRate?.let { " · ${it}fps" } ?: ""
             val rotation = if (rotationDegrees != 0) " · 旋转 ${rotationDegrees}°" else ""
             val audio = if (hasAudio) "含音轨(${audioMimeTypes.joinToString()})" else "无音轨"
-            val decoder = if (decoderName != null) "解码器可用" else "无匹配解码器"
-            val encoder = if (supportsSurfaceEncoder) "H.264硬件编码可用" else "未找到Surface编码器"
+            val decoder = decoderName?.let { "解码器：${it}" } ?: "无匹配解码器"
+            val encoder = when {
+                supportsSurfaceEncoder -> "Surface编码器：${encoderName}"
+                encoderName != null -> "编码器不支持Surface输入：${encoderName}"
+                else -> "未找到H.264编码器"
+            }
             return "输入检查：${width}×${height}${fps} · ${duration} · ${audio}${rotation} · ${mime} · ${decoder} · ${encoder}"
         }
     }

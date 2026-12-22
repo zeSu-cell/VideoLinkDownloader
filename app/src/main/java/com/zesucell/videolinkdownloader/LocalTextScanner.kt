@@ -61,7 +61,7 @@ object LocalTextScanner {
                         (durationMs * sample / total).coerceAtMost(durationMs - 1)
                     var frame = retriever.getFrameAtTime(
                         timeMs * 1000L,
-                        MediaMetadataRetriever.OPTION_CLOSEST_SYNC
+                        MediaMetadataRetriever.OPTION_CLOSEST
                     ) ?: continue
                     try {
                         val maxDimension = max(frame.width, frame.height)

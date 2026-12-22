@@ -21,12 +21,13 @@ import java.io.IOException
 class PixelateRegionEffect(
     regions: List<RectF>,
     private val mode: Int,
-    private val blockSizePx: Float
+    private val blockSizePx: Float,
+    private val enhanceLevel: Int = 0
 ) : GlEffect {
     private val normalizedRegions = regions.take(MAX_REGIONS).map { RectF(it) }
 
     override fun toGlShaderProgram(context: Context, useHdr: Boolean): GlShaderProgram {
-        return RegionShaderProgram(context, useHdr, normalizedRegions, mode, blockSizePx)
+        return RegionShaderProgram(context, useHdr, normalizedRegions, mode, blockSizePx, enhanceLevel)
     }
 
     private class RegionShaderProgram(
@@ -34,7 +35,8 @@ class PixelateRegionEffect(
         useHdr: Boolean,
         regions: List<RectF>,
         mode: Int,
-        blockSizePx: Float
+        blockSizePx: Float,
+        enhanceLevel: Int
     ) : BaseGlShaderProgram(useHdr, 1) {
         private val program: GlProgram
 
@@ -72,6 +74,7 @@ class PixelateRegionEffect(
             program.setIntUniform("uRegionCount", regions.size)
             program.setIntUniform("uMode", mode.coerceIn(0, 1))
             program.setFloatUniform("uBlockSizePx", blockSizePx.coerceIn(4f, 64f))
+            program.setIntUniform("uEnhanceLevel", enhanceLevel.coerceIn(0, 2))
         }
 
         override fun configure(inputWidth: Int, inputHeight: Int): Size {

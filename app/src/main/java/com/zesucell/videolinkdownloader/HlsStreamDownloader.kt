@@ -55,11 +55,12 @@ object HlsStreamDownloader {
                     audioGroup = null
                 }
             }
-            val selected = variants.maxByOrNull { it.first }
-                ?: error("主播放列表中没有可用的视频清晰度")
-            require(selected.third !in audioGroupsWithExternalUri) {
-                "该 HLS 清晰度使用独立音频轨，当前版本尚不能合并独立音视频轨；请尝试选择网页提供的普通 MP4 下载源。"
-            }
+            require(variants.isNotEmpty()) { "主播放列表中没有可用的视频清晰度" }
+            // Prefer the highest-bandwidth variant whose audio is muxed in-band.
+            // Selecting an external-audio variant would otherwise create a silent video.
+            val compatibleVariants = variants.filter { it.third !in audioGroupsWithExternalUri }
+            val selected = compatibleVariants.maxByOrNull { it.first }
+                ?: error("该 HLS 播放列表的所有清晰度都使用独立音频轨；当前版本尚不能合并独立音视频轨，请尝试普通 MP4 源。")
             currentUrl = selected.second
             playlist = fetchText(currentUrl, headers, credentialHost)
         }

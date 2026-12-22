@@ -10,6 +10,8 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import android.graphics.Color
+import android.content.res.ColorStateList
+import android.graphics.drawable.RippleDrawable
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
@@ -156,16 +158,23 @@ class MainActivity : Activity() {
                 gravity = Gravity.CENTER_VERTICAL
                 background = GlassUi.surface(this@MainActivity, 20)
                 setPadding(dp(14), dp(10), dp(14), dp(10))
-                elevation = dp(6).toFloat()
+                elevation = dp(7).toFloat()
+                minimumHeight = dp(76)
                 isClickable = true
                 isFocusable = true
+                foreground = RippleDrawable(
+                    ColorStateList.valueOf(Color.argb(34, 67, 132, 210)),
+                    null,
+                    GradientDrawable().apply { cornerRadius = dp(20).toFloat() }
+                )
                 setOnClickListener { item.action() }
             }
             val iconBubble = text(item.icon, 27f, item.tint, true).apply {
                 gravity = Gravity.CENTER
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
-                    setColor(Color.argb(32, Color.red(item.tint), Color.green(item.tint), Color.blue(item.tint)))
+                    setColor(Color.argb(42, Color.red(item.tint), Color.green(item.tint), Color.blue(item.tint)))
+                    setStroke(dp(1), Color.argb(48, Color.red(item.tint), Color.green(item.tint), Color.blue(item.tint)))
                 }
             }
             card.addView(iconBubble, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(14) })
@@ -198,6 +207,10 @@ class MainActivity : Activity() {
         text = label
         isAllCaps = false
         textSize = 15f
+        minHeight = dp(48)
+        minimumHeight = dp(48)
+        setPadding(dp(18), dp(10), dp(18), dp(10))
+        letterSpacing = 0.015f
         setTextColor(Color.rgb(39, 49, 69))
         background = GlassUi.button(this@MainActivity)
         elevation = dp(4).toFloat()

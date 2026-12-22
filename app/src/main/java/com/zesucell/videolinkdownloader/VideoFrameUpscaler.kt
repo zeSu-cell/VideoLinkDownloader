@@ -125,6 +125,7 @@ object VideoFrameUpscaler {
                         }
                     }
                 } ?: throw IllegalStateException("无法写入增强图片。")
+                checkCancelled()
                 resolver.update(uri, ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }, null, null)
                 return uri
             } catch (error: Exception) { resolver.delete(uri, null, null); throw error }
@@ -145,10 +146,11 @@ object VideoFrameUpscaler {
                     }
                 }
             }
+            checkCancelled()
+            return Uri.fromFile(destination)
         } catch (error: Exception) {
             destination.delete()
             throw error
         }
-        return Uri.fromFile(destination)
     }
 }

@@ -332,16 +332,63 @@ class MainActivity : Activity() {
     private fun openLocalFiles() {
         val root = pageRoot()
         root.addView(text("本地文件", 26f, white, true), params())
-        root.addView(text("通过系统文件选择器安全访问手机文件，不需要授予整个存储空间权限。", 13f, muted)
+        root.addView(text("快速浏览和打开手机中已保存的媒体文件。", 13f, muted)
             .apply { setPadding(0, dp(8), 0, dp(18)) }, params())
-        root.addView(actionButton("浏览视频文件").apply { setOnClickListener { pickLocal("video/*") } },
-            params().apply { bottomMargin = dp(10) })
-        root.addView(actionButton("浏览音频文件").apply { setOnClickListener { pickLocal("audio/*") } },
-            params().apply { bottomMargin = dp(10) })
-        root.addView(actionButton("浏览所有文件").apply { setOnClickListener { pickLocal("*/*") } },
-            params().apply { bottomMargin = dp(10) })
-        root.addView(text("下载的视频默认保存在 Movies/VideoStudio；B站音频保存在 Music/BiliAudioExtractor。", 12f, muted)
-            .apply { setPadding(0, dp(18), 0, dp(10)) }, params())
+
+        data class FileEntry(val icon: String, val title: String, val detail: String, val tint: Int, val mime: String)
+        val entries = listOf(
+            FileEntry("▶", "视频文件", "浏览手机中的 MP4、MOV 等视频", Color.rgb(71, 139, 224), "video/*"),
+            FileEntry("♫", "音频文件", "浏览 MP3、M4A 等音频", Color.rgb(38, 166, 151), "audio/*"),
+            FileEntry("▤", "所有文件", "按文件类型查看其他本地内容", Color.rgb(139, 116, 205), "*/*")
+        )
+        entries.forEach { entry ->
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                background = GlassUi.surface(this@MainActivity, 20)
+                setPadding(dp(14), dp(13), dp(14), dp(13))
+                elevation = dp(5).toFloat()
+                minimumHeight = dp(76)
+                isClickable = true
+                isFocusable = true
+                foreground = RippleDrawable(
+                    ColorStateList.valueOf(Color.argb(34, 67, 132, 210)),
+                    null,
+                    GradientDrawable().apply { cornerRadius = dp(20).toFloat() }
+                )
+                setOnClickListener { pickLocal(entry.mime) }
+            }
+            val icon = text(entry.icon, 25f, entry.tint, true).apply {
+                gravity = Gravity.CENTER
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(Color.argb(38, Color.red(entry.tint), Color.green(entry.tint), Color.blue(entry.tint)))
+                    setStroke(dp(1), Color.argb(58, Color.red(entry.tint), Color.green(entry.tint), Color.blue(entry.tint)))
+                }
+            }
+            card.addView(icon, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(14) })
+            val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            labels.addView(text(entry.title, 16f, white, true), params())
+            labels.addView(text(entry.detail, 12f, muted).apply {
+                setPadding(0, dp(4), 0, 0)
+            }, params())
+            card.addView(labels, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            card.addView(text("›", 28f, muted), LinearLayout.LayoutParams(dp(22), -2))
+            root.addView(card, params().apply { bottomMargin = dp(12) })
+        }
+
+        val locationCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GlassUi.surface(this@MainActivity, 18, true)
+            setPadding(dp(15), dp(14), dp(15), dp(14))
+            elevation = dp(3).toFloat()
+        }
+        locationCard.addView(text("默认保存位置", 14f, white, true), params())
+        locationCard.addView(text("视频：Movies/VideoStudio\nB站音频：Music/BiliAudioExtractor", 12f, muted)
+            .apply { setPadding(0, dp(7), 0, 0) }, params())
+        root.addView(locationCard, params().apply { topMargin = dp(4) })
+        root.addView(text("文件访问由 Android 系统选择器完成，应用不会扫描整个手机存储空间。", 11f, muted)
+            .apply { setPadding(dp(2), dp(12), dp(2), dp(8)) }, params())
         setPage(root, "files")
     }
 

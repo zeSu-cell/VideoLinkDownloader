@@ -35,6 +35,7 @@ class BrowserExtractActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var downloadButton: Button
     private var selectedMediaUrl: String? = null
+    private var selectedHlsUrl: String? = null
     private var selectedMediaMime: String = "video/mp4"
     private var selectedRequestHeaders: Map<String, String> = emptyMap()
     private val validatingUrls = ConcurrentHashMap.newKeySet<String>()
@@ -101,7 +102,7 @@ class BrowserExtractActivity : Activity() {
             text = "下载已识别视频"
             isAllCaps = false
             isEnabled = false
-            setOnClickListener { downloadSelected() }
+            setOnClickListener { if (selectedMediaUrl != null) downloadSelected() else downloadHlsSelected() }
         }
         actions.addView(scanButton, LinearLayout.LayoutParams(0, 52, 1f))
         actions.addView(downloadButton, LinearLayout.LayoutParams(0, 52, 1f))
@@ -181,10 +182,15 @@ class BrowserExtractActivity : Activity() {
         @JavascriptInterface
         fun onHlsCandidates(json: String) {
             try {
-                val count = JSONArray(json).length()
-                if (count > 0) runOnUiThread {
-                    if (selectedMediaUrl == null) {
-                        status.text = "检测到 HLS 分段视频流。当前版本暂不支持直接合并此类流，请尝试其他清晰度或平台播放源。"
+                val array = JSONArray(json)
+                val candidate = (0 until array.length()).asSequence()
+                    .map { array.optString(it) }
+                    .firstOrNull { it.startsWith("https://") || it.startsWith("http://") }
+                if (!candidate.isNullOrBlank()) runOnUiThread {
+                    if (selectedMediaUrl == null && !isFinishing && !isDestroyed) {
+                        selectedHlsUrl = candidate
+                        downloadButton.isEnabled = true
+                        status.text = "已检测到 HLS（M3U8）视频流，可以尝试下载并合并分段。"
                     }
                 }
             } catch (_: Exception) { }
@@ -204,6 +210,37 @@ class BrowserExtractActivity : Activity() {
         }
     }
 
+    private fun downloadHlsSelected() {
+        val manifest = selectedHlsUrl ?: return
+        downloadButton.isEnabled = false
+        status.text = "正在解析 HLS 播放列表……"
+        val headers = buildMap {
+            put("User-Agent", webView.settings.userAgentString.ifBlank { USER_AGENT })
+            webView.url?.takeIf { it.isNotBlank() }?.let { put("Referer", it) }
+            CookieManager.getInstance().getCookie(manifest)?.takeIf { it.isNotBlank() }?.let { put("Cookie", it) }
+        }
+        Thread {
+            try {
+                val result = HlsStreamDownloader.download(this, manifest, headers) { done, total ->
+                    runOnUiThread { if (!isFinishing && !isDestroyed) status.text = "正在下载视频分段：$done / $total" }
+                }
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) {
+                        status.text = "HLS 下载完成：${result.displayName}"
+                        Toast.makeText(this, "已保存到 Movies/VideoStudio", Toast.LENGTH_LONG).show()
+                        downloadButton.isEnabled = true
+                    }
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) {
+                        status.text = "HLS 下载失败：${e.message ?: "未知错误"}"
+                        downloadButton.isEnabled = true
+                    }
+                }
+            }
+        }.start()
+    }
     /** Validate WebView player requests before offering them as downloadable files. */
     private fun observeCandidate(raw: String, observedHeaders: Map<String, String> = emptyMap()) {
         val value = raw.trim()

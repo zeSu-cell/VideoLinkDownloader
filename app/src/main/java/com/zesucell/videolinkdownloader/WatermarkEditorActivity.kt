@@ -222,6 +222,39 @@ class WatermarkEditorActivity : Activity() {
             setTextColor(Color.LTGRAY)
             setPadding(0, 5, 0, 8)
         })
+        root.addView(TextView(this).apply {
+            text = "AI 超分当前画面：读取播放头所在帧，使用本地 Real-ESRGAN 放大 4 倍并保存为图片；不会改动原视频。"
+            textSize = 11f
+            setTextColor(Color.LTGRAY)
+            setPadding(0, 5, 0, 8)
+        })
+        root.addView(toolButton("AI 超分当前画面（4倍）") {
+            if (!RealEsrganRuntime.isInstalled(this)) {
+                Toast.makeText(this, "请先返回首页安装本地 AI 超分引擎。", Toast.LENGTH_LONG).show()
+                return@toolButton
+            }
+            val progress = android.app.ProgressDialog(this).apply {
+                setTitle("AI 正在增强画面")
+                setMessage("正在提取当前视频帧并进行本地超分…")
+                setCancelable(false)
+                show()
+            }
+            VideoFrameUpscaler.upscaleCurrentFrame(this, uri, video.currentPosition.toLong(),
+                object : VideoFrameUpscaler.Callback {
+                    override fun onStarted() { info.text = "正在运行本地 Real-ESRGAN 4 倍超分…" }
+                    override fun onCompleted(uri: Uri, backend: String) {
+                        progress.dismiss()
+                        info.text = "当前画面 AI 超分完成（$backend），已保存到图片目录。"
+                        Toast.makeText(this@WatermarkEditorActivity, "AI 增强图片已保存。", Toast.LENGTH_LONG).show()
+                    }
+                    override fun onError(message: String) {
+                        progress.dismiss()
+                        info.text = "AI 超分失败：$message"
+                        Toast.makeText(this@WatermarkEditorActivity, message, Toast.LENGTH_LONG).show()
+                    }
+                })
+        }.apply { background = GlassUi.button(this@WatermarkEditorActivity) },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 46).apply { topMargin = 6 })
         root.addView(toolButton("导出处理后的视频") {
             val regions = overlay.snapshot()
             if (regions.isEmpty()) {

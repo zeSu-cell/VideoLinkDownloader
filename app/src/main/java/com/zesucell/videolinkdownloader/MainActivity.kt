@@ -459,7 +459,6 @@ class MainActivity : Activity() {
                         DownloadManager.ERROR_DEVICE_NOT_FOUND -> "存储设备不可用（1007）"
                         DownloadManager.ERROR_CANNOT_RESUME -> "下载无法续传（1008）"
                         DownloadManager.ERROR_FILE_ALREADY_EXISTS -> "目标文件已存在（1009）"
-                        DownloadManager.ERROR_BLOCKED -> "下载被系统或网络策略阻止（1010）"
                         else -> "下载失败，系统原因码：$reason"
                     }
                     status == DownloadManager.STATUS_PAUSED -> when (reason) {

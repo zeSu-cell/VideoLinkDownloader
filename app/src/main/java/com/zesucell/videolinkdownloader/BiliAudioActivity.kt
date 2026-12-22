@@ -389,22 +389,26 @@ class BiliAudioActivity : Activity() {
 
     private fun extractAac(uri: Uri): Uri {
         val extractor = MediaExtractor()
-        extractor.setDataSource(this, uri, null)
         var audioTrack = -1
         var audioFormat: MediaFormat? = null
-        for (i in 0 until extractor.trackCount) {
-            val format = extractor.getTrackFormat(i)
-            if (format.getString(MediaFormat.KEY_MIME) == "audio/mp4a-latm") {
-                audioTrack = i
-                audioFormat = format
-                break
+        try {
+            extractor.setDataSource(this, uri, null)
+            for (i in 0 until extractor.trackCount) {
+                val format = extractor.getTrackFormat(i)
+                if (format.getString(MediaFormat.KEY_MIME) == "audio/mp4a-latm") {
+                    audioTrack = i
+                    audioFormat = format
+                    break
+                }
             }
-        }
-        if (audioTrack < 0 || audioFormat == null) {
+            if (audioTrack < 0 || audioFormat == null) {
+                throw IllegalArgumentException("没有找到 AAC 音轨；当前版本仅支持 AAC")
+            }
+            extractor.selectTrack(audioTrack)
+        } catch (error: Exception) {
             extractor.release()
-            throw IllegalArgumentException("没有找到 AAC 音轨；当前版本仅支持 AAC")
+            throw error
         }
-        extractor.selectTrack(audioTrack)
 
         val fileName = "BiliAudio_" + System.currentTimeMillis() + ".m4a"
         val values = ContentValues().apply {

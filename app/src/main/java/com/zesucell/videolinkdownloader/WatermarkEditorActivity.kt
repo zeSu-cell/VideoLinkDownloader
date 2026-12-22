@@ -405,17 +405,39 @@ class WatermarkEditorActivity : Activity() {
                 return@toolButton
             }
             video.pause()
+            val exportProgress = android.app.ProgressDialog(this).apply {
+                setTitle("正在修复并增强整段视频")
+                setMessage("正在处理视频帧…")
+                setProgressStyle(android.app.ProgressDialog.STYLE_HORIZONTAL)
+                max = 100
+                progress = 0
+                setCancelable(true)
+                setOnCancelListener {
+                    WatermarkExporter.cancel()
+                    info.text = "已请求取消视频修复导出。"
+                }
+                show()
+            }
             info.text = "正在按所选区域处理水印，并同时应用清晰度 / 色彩增强和输出尺寸设置…请保持应用打开。"
             WatermarkExporter.export(
                 this, uri, regions, effectMode, blockSizePx, enhanceLevel, outputHeight,
                 object : WatermarkExporter.Callback {
+                    override fun onProgress(percent: Int) {
+                        if (!isFinishing && exportProgress.isShowing) {
+                            exportProgress.progress = percent
+                            exportProgress.setMessage("正在处理整段视频：$percent%")
+                        }
+                    }
+
                     override fun onCompleted(output: Uri) {
+                        exportProgress.dismiss()
                         info.text = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) "整段视频处理完成：区域遮挡处理与所选画质增强已合并导出，保存到 Movies/VideoStudio。请检查结果。" else "整段视频处理完成：区域遮挡处理与所选画质增强已合并导出到应用专属 Movies 文件夹。请检查结果。"
                         showOutputActions(output, "video/mp4", "视频修复完成",
                             "整段视频已按所选区域处理水印，并应用当前清晰度增强和输出尺寸设置。原视频保持不变。")
                     }
 
                     override fun onError(message: String) {
+                        exportProgress.dismiss()
                         info.text = "导出失败：$message"
                         Toast.makeText(this@WatermarkEditorActivity, message, Toast.LENGTH_LONG).show()
                     }

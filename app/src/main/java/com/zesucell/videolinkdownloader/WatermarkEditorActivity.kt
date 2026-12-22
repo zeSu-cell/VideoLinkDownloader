@@ -52,13 +52,13 @@ class WatermarkEditorActivity : Activity() {
         }
         scroll.addView(root)
         root.addView(TextView(this).apply {
-            text = "视频去水印编辑器"
+            text = "AI 视频画质修复中心"
             textSize = 24f
             setTextColor(Color.rgb(39, 49, 69))
             setTypeface(typeface, android.graphics.Typeface.BOLD)
         })
         root.addView(TextView(this).apply {
-            text = "本地文字候选扫描 · 区域马赛克 / 模糊 · 导出后查看效果"
+            text = "统一工作台：AI 去水印 · 当前帧内容修复 · 整段视频画质增强 · AI 超分"
             textSize = 13f
             setTextColor(Color.rgb(105, 117, 138))
             setPadding(0, 6, 0, 12)
@@ -174,7 +174,7 @@ class WatermarkEditorActivity : Activity() {
                 topMargin = 8
             })
         root.addView(TextView(this).apply {
-            text = "自动模式会扫描多帧，优先处理重复出现的固定文字标识，并尽量避开底部居中字幕。当前自动修复采用局部柔化，不保证识别所有图形/动态水印；导出后请检查结果。"
+            text = "自动扫描用于寻找疑似文字水印；可手动调整选区。整段导出会将选区遮挡处理与下方画质增强合并执行。MI-GAN 当前用于单帧内容修复，动态水印追踪和整段 AI 内容补全仍在开发。"
             textSize = 11f
             setTextColor(Color.rgb(105, 117, 138))
             setPadding(0, 5, 0, 8)
@@ -280,7 +280,7 @@ class WatermarkEditorActivity : Activity() {
         }
         root.addView(enhanceButton, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 44).apply { topMargin = 6 })
         root.addView(TextView(this).apply {
-            text = "本地增强：细节锐化 + 对比度 / 色彩微调。不会凭空恢复丢失细节。"
+            text = "视频增强与去水印可在同一次整段导出中执行：细节锐化、对比度 / 色彩微调。此处理不是 AI 超分，不会凭空恢复丢失细节。"
             textSize = 11f
             setTextColor(Color.rgb(105, 117, 138))
             setPadding(0, 5, 0, 8)
@@ -308,7 +308,7 @@ class WatermarkEditorActivity : Activity() {
             setPadding(0, 5, 0, 8)
         })
         root.addView(TextView(this).apply {
-            text = "一键增强整段视频：自动采用保守的清晰度、对比度和色彩优化，保留原视频声音并输出新文件。此功能为本地 GPU 画面增强，不等同于 AI 超分。"
+            text = "单独增强整段视频：无需选区即可处理全片。若要同时去水印和增强，请先添加/扫描水印区域，再使用上方“一键修复并增强整段视频”。当前全片增强为本地 GPU 效果处理，不等同于 AI 超分。"
             textSize = 11f
             setTextColor(Color.rgb(105, 117, 138))
             setPadding(0, 10, 0, 8)
@@ -375,12 +375,12 @@ class WatermarkEditorActivity : Activity() {
                 return@toolButton
             }
             video.pause()
-            info.text = "正在本地 GPU 处理并导出…请保持应用打开。"
+            info.text = "正在按所选区域处理水印，并同时应用清晰度 / 色彩增强和输出尺寸设置…请保持应用打开。"
             WatermarkExporter.export(
                 this, uri, regions, effectMode, blockSizePx, enhanceLevel, outputHeight,
                 object : WatermarkExporter.Callback {
                     override fun onCompleted(output: Uri) {
-                        info.text = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) "导出完成：视频已保存到 Movies/VideoStudio。" else "导出完成：视频已保存到应用专属 Movies 文件夹。"
+                        info.text = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) "整段视频处理完成：区域遮挡处理与所选画质增强已合并导出，保存到 Movies/VideoStudio。请检查结果。" else "整段视频处理完成：区域遮挡处理与所选画质增强已合并导出到应用专属 Movies 文件夹。请检查结果。"
                         Toast.makeText(
                             this@WatermarkEditorActivity,
                             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) "处理完成，视频已保存到 Movies/VideoStudio。" else "处理完成，视频已保存到应用专属 Movies 文件夹。",

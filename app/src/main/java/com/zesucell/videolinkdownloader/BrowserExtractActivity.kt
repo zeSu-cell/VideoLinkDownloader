@@ -74,6 +74,23 @@ class BrowserExtractActivity : Activity() {
             addJavascriptInterface(MediaBridge(), "VideoCapture")
             webChromeClient = WebChromeClient()
             webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                    val target = request?.url ?: return false
+                    val scheme = target.scheme?.lowercase().orEmpty()
+                    if (scheme in listOf("http", "https", "about", "blob", "data")) return false
+                    status.text = if (scheme == "snssdk1128") "已拦截抖音 App 内部跳转，继续留在网页识别页面。" else "已拦截不支持的网页跳转协议：$scheme"
+                    return true
+                }
+
+                @Suppress("DEPRECATION")
+                override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean {
+                    if (url.isNullOrBlank()) return false
+                    val scheme = Uri.parse(url).scheme?.lowercase().orEmpty()
+                    if (scheme in listOf("http", "https", "about", "blob", "data")) return false
+                    status.text = if (scheme == "snssdk1128") "已拦截抖音 App 内部跳转，继续留在网页识别页面。" else "已拦截不支持的网页跳转协议：$scheme"
+                    return true
+                }
+
                 override fun onPageFinished(view: WebView?, url: String?) {
                     status.text = "页面已加载。请点击播放视频，应用会同时检测播放器和网络媒体请求。"
                     scanPage()
@@ -89,7 +106,6 @@ class BrowserExtractActivity : Activity() {
                 }
             }
         }
-        root.addView(webView, LinearLayout.LayoutParams(-1, 0, 1f))
         val actions = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -108,6 +124,8 @@ class BrowserExtractActivity : Activity() {
         actions.addView(scanButton, LinearLayout.LayoutParams(0, 52, 1f))
         actions.addView(downloadButton, LinearLayout.LayoutParams(0, 52, 1f))
         root.addView(actions, LinearLayout.LayoutParams(-1, -2))
+        // Keep the download action visible above the browser viewport.
+        root.addView(webView, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
 
         val raw = intent.getStringExtra("share_text").orEmpty()

@@ -217,9 +217,11 @@ class MainActivity : Activity() {
         }
 
         statusText.text = "正在识别分享链接并验证视频资源……"
+        Diagnostics.record(this, "链接解析", "开始识别分享链接")
         Thread {
             try {
                 val resolved = ShareLinkResolver.resolve(raw)
+                Diagnostics.record(this, "链接解析", "视频资源验证成功", "MIME=${resolved.mimeType}; 标题=${resolved.title}")
                 runOnUiThread {
                     val displayTitle = resolved.title.ifBlank { "已验证的视频文件" }
                     AlertDialog.Builder(this)
@@ -245,11 +247,13 @@ class MainActivity : Activity() {
                                 }
                                 request.setDestinationInExternalPublicDir(Environment.DIRECTORY_MOVIES, fileName)
                                 val manager = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-                                manager.enqueue(request)
+                                val downloadId = manager.enqueue(request)
+                                Diagnostics.record(this, "下载任务", "系统下载任务已创建", "DownloadManager ID=$downloadId; MIME=${resolved.mimeType}")
                                 hideKeyboard()
                                 statusText.text = "已确认：$displayTitle"
                                 Toast.makeText(this, "视频下载任务已加入队列", Toast.LENGTH_LONG).show()
                             } catch (e: Exception) {
+                                Diagnostics.record(this, "下载任务", "创建系统下载任务失败", "${e.javaClass.simpleName}: ${e.message}")
                                 statusText.text = "创建下载任务失败：${e.message}"
                                 Toast.makeText(this, "下载失败：${e.message}", Toast.LENGTH_LONG).show()
                             }
@@ -257,6 +261,7 @@ class MainActivity : Activity() {
                         .show()
                 }
             } catch (e: Exception) {
+                Diagnostics.record(this, "链接解析", "静态解析失败", "${e.javaClass.simpleName}: ${e.message}")
                 runOnUiThread {
                     statusText.text = "网页静态解析未找到视频流，可尝试动态识别。"
                     AlertDialog.Builder(this)
@@ -502,6 +507,9 @@ class MainActivity : Activity() {
         }
         if (count == 0) root.addView(text("暂时没有下载任务。", 14f, muted)
             .apply { setPadding(0, dp(20), 0, dp(20)) }, params())
+        root.addView(actionButton("诊断与反馈 · 查看错误 / 导出报告").apply {
+            setOnClickListener { startActivity(Intent(this@MainActivity, DiagnosticActivity::class.java)) }
+        }, params().apply { topMargin = dp(12); bottomMargin = dp(8) })
         root.addView(actionButton("刷新任务").apply { setOnClickListener { showTasks() } },
             params().apply { topMargin = dp(10) })
         setPage(root, "tasks")

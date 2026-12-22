@@ -196,6 +196,7 @@ object WatermarkExporter {
                         }
                     }
                 } ?: throw IllegalStateException("无法写入导出视频。")
+                checkCancelled()
                 val ready = ContentValues().apply {
                     put(MediaStore.Video.Media.IS_PENDING, 0)
                 }
